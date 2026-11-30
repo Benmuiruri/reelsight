@@ -49,7 +49,3 @@ The tests generate small videos with ffmpeg, so `ffmpeg` and `ffprobe` must be o
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
-## Credits
-
-reelsight was influenced by vidscribe which did something similar but mainly for YouTube videos.
