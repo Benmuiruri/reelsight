@@ -81,6 +81,10 @@ function toTenths(seconds: Seconds): number {
   return Math.round(seconds * 10);
 }
 
+export function roundToTenth(seconds: Seconds): Seconds {
+  return (toTenths(seconds) / 10) as Seconds;
+}
+
 export function formatTime(seconds: Seconds): string {
   const tenths = toTenths(seconds);
   const minutes = Math.floor(tenths / 600);
