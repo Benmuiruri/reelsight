@@ -81,8 +81,8 @@ describe("parseTimeSpec", () => {
     },
   );
 
-  it("accepts a range that ends exactly at the end of the video", () => {
-    expect(parseTimeSpec("4:00-5:00", { duration: s(300) })).toEqual([
+  it("accepts the end as printed: 5:00 on a 299.97 s video (shown as 05:00.0)", () => {
+    expect(parseTimeSpec("4:00-5:00", { duration: s(299.97) })).toEqual([
       { kind: "range", start: 240, end: 300, count: 4 },
     ]);
   });

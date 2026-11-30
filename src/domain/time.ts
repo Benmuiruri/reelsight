@@ -21,7 +21,7 @@ export function parseTimeSpec(
   const items = spec.split(",").map(parseItem);
   for (const item of items) {
     const last = item.kind === "at" ? item.at : item.end;
-    if (last > duration) {
+    if (toTenths(last) > toTenths(duration)) {
       throw new ReelsightError(
         "PAST_END",
         `${formatTime(last)} is past the end of the video, which is ${formatTime(duration)} long.`,
@@ -77,8 +77,12 @@ function parseTime(text: string): Seconds {
   return parts.reduce((total, part) => total * 60 + Number(part), 0) as Seconds;
 }
 
+function toTenths(seconds: Seconds): number {
+  return Math.round(seconds * 10);
+}
+
 export function formatTime(seconds: Seconds): string {
-  const tenths = Math.round(seconds * 10);
+  const tenths = toTenths(seconds);
   const minutes = Math.floor(tenths / 600);
   const rest = (tenths % 600) / 10;
   return `${String(minutes).padStart(2, "0")}:${rest.toFixed(1).padStart(4, "0")}`;
