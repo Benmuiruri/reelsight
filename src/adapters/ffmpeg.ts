@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { ReelsightError } from "../domain/errors.js";
 import { parseTime, type Seconds } from "../domain/time.js";
 import { run } from "./process.js";
@@ -71,4 +73,89 @@ function readSeconds(text: string | undefined): Seconds | null {
   } catch {
     return null;
   }
+}
+
+export async function grabFrames(
+  path: string,
+  times: Seconds[],
+  { height, dir, signal }: { height: number; dir: string; signal: AbortSignal },
+): Promise<{ at: Seconds; path: string }[]> {
+  const grabbed = await fourAtATime(times, async (at) => {
+    const out = join(dir, `${String(at)}.jpg`);
+    const picture = ["-vf", `scale=-2:'min(${String(height)},ih)'`, out];
+    const options = { timeout: 60_000, signal };
+    const atTime = ["-ss", String(at), "-i", path, "-frames:v", "1"];
+    if (
+      (await tryFfmpeg([...atTime, ...picture], options)) &&
+      existsSync(out)
+    ) {
+      return { at, path: out };
+    }
+    const lastFrame = ["-sseof", "-1", "-i", path, "-update", "1"];
+    await run(
+      "ffmpeg",
+      ["-v", "error", "-y", ...lastFrame, ...picture],
+      options,
+    );
+    return existsSync(out) ? { at, path: out } : null;
+  });
+  return grabbed.filter((frame) => frame !== null);
+}
+
+async function tryFfmpeg(
+  args: string[],
+  options: { timeout: number; signal: AbortSignal },
+): Promise<boolean> {
+  try {
+    await run("ffmpeg", ["-v", "error", "-y", ...args], options);
+    return true;
+  } catch (error) {
+    if (error instanceof ReelsightError && error.code === "PROCESS_FAILED") {
+      return false;
+    }
+    throw error;
+  }
+}
+
+async function fourAtATime<T, R>(
+  items: T[],
+  work: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await work(items[i] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return results;
+}
+
+export async function tileSheets(
+  sheets: string[][],
+  dir: string,
+  signal: AbortSignal,
+): Promise<string[]> {
+  const paths: string[] = [];
+  for (const [i, pictures] of sheets.entries()) {
+    const out = join(dir, `sheet-${String(i + 1)}.jpg`);
+    const inputs = pictures.flatMap((picture) => ["-i", picture]);
+    const joined = pictures.map((_, j) => `[${String(j)}]`).join("");
+    await run(
+      "ffmpeg",
+      [
+        ["-v", "error", "-y", ...inputs],
+        [
+          "-filter_complex",
+          `${joined}concat=n=${String(pictures.length)},tile=4x4`,
+        ],
+        ["-frames:v", "1", out],
+      ].flat(),
+      { timeout: 60_000, signal },
+    );
+    paths.push(out);
+  }
+  return paths;
 }
