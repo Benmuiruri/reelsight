@@ -28,6 +28,11 @@ const recipes = {
     ["-f", "lavfi", "-i", "sine=d=2"],
     ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"],
   ].flat(),
+  "long-picture.mkv": [
+    ["-f", "lavfi", "-i", "color=red:s=64x36:r=10:d=5"],
+    ["-f", "lavfi", "-i", "sine=d=2"],
+    ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"],
+  ].flat(),
   "silent.mp4": [
     ["-f", "lavfi", "-i", "color=red:s=64x36:r=10:d=3"],
     ["-c:v", "libx264", "-pix_fmt", "yuv420p"],

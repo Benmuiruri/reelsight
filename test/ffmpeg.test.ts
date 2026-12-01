@@ -6,12 +6,11 @@ const signal = new AbortController().signal;
 
 describe("probe", () => {
   it("C8: the picture length covers the whole picture, past the audio or with no audio", async () => {
-    const longPicture = await probe(
-      await makeFixture("long-picture.mp4"),
-      signal,
-    );
-    expect(longPicture.pictureSeconds).toBeCloseTo(5, 1);
-    expect(longPicture.audioSeconds).toBeCloseTo(2, 1);
+    for (const file of ["long-picture.mp4", "long-picture.mkv"] as const) {
+      const longPicture = await probe(await makeFixture(file), signal);
+      expect(longPicture.pictureSeconds).toBeCloseTo(5, 1);
+      expect(longPicture.audioSeconds).toBeCloseTo(2, 1);
+    }
 
     const silent = await probe(await makeFixture("silent.mp4"), signal);
     expect(silent.pictureSeconds).toBeCloseTo(3, 1);
