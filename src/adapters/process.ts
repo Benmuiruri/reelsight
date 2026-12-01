@@ -1,0 +1,63 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { ReelsightError } from "../domain/errors.js";
+
+const exec = promisify(execFile);
+
+export async function run(
+  cmd: string,
+  args: string[],
+  { timeout, signal }: { timeout: number; signal: AbortSignal },
+): Promise<{ stdout: string; stderr: string }> {
+  try {
+    return await exec(cmd, args, { timeout, signal });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    const failure = error as {
+      code?: string | number;
+      killed?: boolean;
+      stderr?: string;
+      message: string;
+    };
+    if (failure.code === "ENOENT") {
+      throw new ReelsightError(
+        "MISSING_TOOL",
+        `${cmd} is not installed. ${installHint(cmd)}`,
+      );
+    }
+    if (typeof failure.code === "string") {
+      throw new ReelsightError(
+        "PROCESS_FAILED",
+        `${cmd} could not run: ${failure.message}`,
+      );
+    }
+    if (failure.killed) {
+      throw new ReelsightError(
+        "PROCESS_FAILED",
+        `${cmd} was stopped after ${String(timeout / 1000)} s without finishing.`,
+      );
+    }
+    const lastLines = (failure.stderr ?? "").trimEnd().split("\n").slice(-10);
+    throw new ReelsightError(
+      "PROCESS_FAILED",
+      `${cmd} failed. The end of its error output:\n${lastLines.join("\n")}`,
+    );
+  }
+}
+
+const installHints: Record<string, Partial<Record<NodeJS.Platform, string>>> = {
+  ffmpeg: {
+    darwin: "Install it with: brew install ffmpeg",
+    linux: "Install it with: sudo apt-get install -y ffmpeg",
+  },
+  "whisper-cli": {
+    linux: "There is no apt package; build whisper.cpp from source.",
+  },
+};
+
+function installHint(cmd: string): string {
+  return (
+    installHints[cmd]?.[process.platform] ??
+    `Install ${cmd} and make sure it is on your PATH.`
+  );
+}
