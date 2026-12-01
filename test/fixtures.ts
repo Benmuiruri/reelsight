@@ -33,6 +33,13 @@ const recipes = {
     ["-f", "lavfi", "-i", "sine=d=2"],
     ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"],
   ].flat(),
+  "language-tags.mkv": [
+    ["-f", "lavfi", "-i", "color=red:s=64x36:r=10:d=5"],
+    ["-f", "lavfi", "-i", "sine=d=2"],
+    ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-live", "1"],
+    ["-metadata:s:v:0", "DURATION-eng=00:00:05.000000000"],
+    ["-metadata:s:a:0", "DURATION-eng=00:00:02.000000000"],
+  ].flat(),
   "silent.mp4": [
     ["-f", "lavfi", "-i", "color=red:s=64x36:r=10:d=3"],
     ["-c:v", "libx264", "-pix_fmt", "yuv420p"],
