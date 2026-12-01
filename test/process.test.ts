@@ -43,7 +43,7 @@ describe("run", () => {
     const failure = run(node, ["-e", script], options);
     await expect(failure).rejects.toMatchObject({
       code: "PROCESS_FAILED",
-      message: expect.stringContaining("line 30") as string,
+      message: expect.stringMatching(/exit code 3[\s\S]*line 30/) as string,
     });
     await expect(failure).rejects.not.toMatchObject({
       message: expect.stringContaining("line 1\n") as string,

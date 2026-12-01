@@ -14,7 +14,8 @@ export async function run(
   } catch (error) {
     if (signal.aborted) throw error;
     const failure = error as {
-      code?: string | number;
+      code?: string | number | null;
+      signal?: string | null;
       killed?: boolean;
       stderr?: string;
       message: string;
@@ -37,10 +38,13 @@ export async function run(
         `${cmd} was stopped after ${String(timeout / 1000)} s without finishing.`,
       );
     }
+    const ended = failure.signal
+      ? `killed by ${failure.signal}`
+      : `exit code ${String(failure.code)}`;
     const lastLines = (failure.stderr ?? "").trimEnd().split("\n").slice(-10);
     throw new ReelsightError(
       "PROCESS_FAILED",
-      `${cmd} failed. The end of its error output:\n${lastLines.join("\n")}`,
+      `${cmd} failed (${ended}). The end of its error output:\n${lastLines.join("\n")}`,
     );
   }
 }
