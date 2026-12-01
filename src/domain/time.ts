@@ -59,7 +59,7 @@ function parseItem(item: string): TimeItem {
   return { kind: "range", start, end, count };
 }
 
-function parseTime(text: string): Seconds {
+export function parseTime(text: string): Seconds {
   const parts = text.split(":");
   const last = parts.length - 1;
   const valid =
