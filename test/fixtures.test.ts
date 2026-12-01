@@ -23,7 +23,7 @@ async function probe(path: string) {
 
 describe("makeFixture", () => {
   it("red-square is 3 s, 320x180, with one video and one audio stream", async () => {
-    const info = await probe(await makeFixture("red-square"));
+    const info = await probe(await makeFixture("red-square.mp4"));
 
     expect(Number(info.format.duration)).toBeCloseTo(3, 1);
     expect(info.streams.map((s) => s.codec_type).sort()).toEqual([

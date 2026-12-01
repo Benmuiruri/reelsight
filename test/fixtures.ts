@@ -8,7 +8,7 @@ const exec = promisify(execFile);
 
 // Square still at x=20 until 1 s, slides to x=260 by 2 s, then still. Beep 1.5-1.7 s.
 const recipes = {
-  "red-square": [
+  "red-square.mp4": [
     ["-f", "lavfi", "-i", "color=black:s=320x180:r=30:d=3"],
     ["-f", "lavfi", "-i", "color=red:s=40x40:r=30:d=3"],
     [
@@ -22,6 +22,25 @@ const recipes = {
       "[0][1]overlay=x='if(lt(t,1),20,if(lt(t,2),20+240*(t-1),260))':y=70",
     ],
     ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"],
+  ].flat(),
+  "long-picture.mp4": [
+    ["-f", "lavfi", "-i", "color=red:s=64x36:r=10:d=5"],
+    ["-f", "lavfi", "-i", "sine=d=2"],
+    ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"],
+  ].flat(),
+  "silent.mp4": [
+    ["-f", "lavfi", "-i", "color=red:s=64x36:r=10:d=3"],
+    ["-c:v", "libx264", "-pix_fmt", "yuv420p"],
+  ].flat(),
+  "no-length.h264": [
+    ["-f", "lavfi", "-i", "color=red:s=64x36:r=10:d=3"],
+    ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "h264"],
+  ].flat(),
+  "song-with-cover.mp3": [
+    ["-f", "lavfi", "-i", "sine=d=2"],
+    ["-f", "lavfi", "-i", "color=blue:s=64x64:r=1:d=1"],
+    ["-map", "0", "-map", "1", "-c:a", "libmp3lame", "-c:v", "png"],
+    ["-disposition:v", "attached_pic"],
   ].flat(),
 };
 
@@ -42,7 +61,7 @@ export function makeFixture(name: FixtureName): Promise<string> {
 
 async function build(name: FixtureName): Promise<string> {
   dir ??= mkdtemp(join(tmpdir(), "reelsight-fixtures-"));
-  const out = join(await dir, `${name}.mp4`);
+  const out = join(await dir, name);
   await exec("ffmpeg", ["-v", "error", "-y", ...recipes[name], out]);
   return out;
 }
