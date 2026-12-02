@@ -1,6 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { parseWhisperJson } from "../src/domain/transcript.js";
+import {
+  checkEndsEarly,
+  collapseRepetitions,
+  parseWhisperJson,
+  type Segment,
+} from "../src/domain/transcript.js";
+import type { Seconds } from "../src/domain/time.js";
 
 const sample = await readFile(
   new URL("whisper-sample.json", import.meta.url),
@@ -59,5 +65,76 @@ describe("parseWhisperJson", () => {
         }) as Error,
       );
     }
+  });
+});
+
+/** A segment whose words are 0.5 s apart, starting at `start`. */
+function segment(start: number, text: string): Segment {
+  const words = text.split(" ").map((word, i) => ({
+    text: word,
+    start: (start + i * 0.5) as Seconds,
+    end: (start + i * 0.5 + 0.5) as Seconds,
+  }));
+  return {
+    start: start as Seconds,
+    end: (words.at(-1)?.end ?? start) as Seconds,
+    language: "en",
+    text,
+    words,
+  };
+}
+
+describe("collapseRepetitions", () => {
+  it("C13: cuts a word said 10 times in a row down to 3, with a warning", () => {
+    const loop = segment(0, `I said ${Array(10).fill("the").join(" ")} end`);
+    const { segments, warnings } = collapseRepetitions([loop]);
+    expect(segments[0]?.text).toBe("I said the the the end");
+    expect(segments[0]?.words.map((w) => w.start)).toEqual([
+      0, 0.5, 1, 1.5, 2, 6,
+    ]);
+    expect(warnings).toEqual([
+      { kind: "repetition", start: 1, end: 6, text: "the", removed: 7 },
+    ]);
+  });
+
+  it("C13: leaves real speech exactly as spoken, even 9 repeats", () => {
+    const real = segment(0, "No, no, no, no, no, no, no, no, no. Stop.");
+    expect(collapseRepetitions([real])).toEqual({
+      segments: [real],
+      warnings: [],
+    });
+  });
+
+  it("C13: cuts a sentence repeated 12 times in a row down to 3, with a warning", () => {
+    const loop = Array.from({ length: 12 }, (_, i) =>
+      segment(10 + i, "The train leaves."),
+    );
+    const { segments, warnings } = collapseRepetitions([
+      segment(0, "Hello there."),
+      ...loop,
+    ]);
+    expect(segments.map((s) => s.start)).toEqual([0, 10, 11, 12]);
+    expect(warnings).toEqual([
+      {
+        kind: "repetition",
+        start: 10,
+        end: 22.5,
+        text: "The train leaves.",
+        removed: 9,
+      },
+    ]);
+  });
+});
+
+describe("checkEndsEarly", () => {
+  it("C15: warns when speech stops more than 30 s before the end, and not otherwise", () => {
+    const speech = [segment(0, "Hello there.")]; // ends at 1 s
+    expect(checkEndsEarly(speech, 31.5 as Seconds)).toEqual({
+      kind: "endsEarly",
+      lastSpeech: 1,
+      mediaEnd: 31.5,
+    });
+    expect(checkEndsEarly(speech, 31 as Seconds)).toBeNull();
+    expect(checkEndsEarly([], 300 as Seconds)).toBeNull();
   });
 });
