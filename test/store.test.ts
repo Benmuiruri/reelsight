@@ -91,4 +91,15 @@ describe("openStore", () => {
     expect(existsSync(store.folder("locked"))).toBe(true);
     expect(existsSync(store.folder("recent"))).toBe(true);
   });
+
+  it("prunes past a stray file in videos/, such as .DS_Store", async () => {
+    const root = await newDir();
+    const store = openStore(root);
+    const stray = join(root, "videos", ".DS_Store");
+    await mkdir(join(root, "videos"));
+    await writeFile(stray, "");
+    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+    await utimes(stray, eightDaysAgo, eightDaysAgo);
+    await expect(store.prune(Date.now())).resolves.toBeUndefined();
+  });
 });

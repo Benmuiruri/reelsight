@@ -31,46 +31,64 @@ export function openStore(root: string) {
     await writeFile(temp, data);
     await rename(temp, path);
   };
+  const lockFile = (key: string) => join(folder(key), "lock");
+  const release = (key: string) => rm(lockFile(key), { force: true });
+  const tryLock = async (key: string): Promise<boolean> => {
+    const temp = join(root, `lock-${randomUUID()}.tmp`);
+    await writeFile(temp, String(process.pid));
+    try {
+      if (await linkIfFree(temp, lockFile(key))) return true;
+      if (!(await holderIsDead(lockFile(key)))) return false;
+      // ponytail: two callers clearing the same dead lock can race; fine for one person's machine.
+      await rm(lockFile(key), { force: true });
+      return await linkIfFree(temp, lockFile(key));
+    } finally {
+      await rm(temp, { force: true });
+    }
+  };
   return {
     folder,
     write,
     touch: (key: string) => write(key, "last-used", ""),
     async prune(now: number): Promise<void> {
       const videos = join(root, "videos");
-      const keys = await readdir(videos).catch((error: unknown) => {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-        throw error;
-      });
+      const entries = await readdir(videos, { withFileTypes: true }).catch(
+        (error: unknown) => {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+          throw error;
+        },
+      );
+      const keys = entries.filter((e) => e.isDirectory()).map((e) => e.name);
+      const isOld = (time: number) =>
+        now - time > UNUSED_DAYS * 24 * 60 * 60 * 1000;
       for (const key of keys) {
-        if (await isHeld(join(folder(key), "lock"))) continue;
         const lastUsed = await stat(join(folder(key), "last-used"))
           .catch(() => stat(folder(key)))
           .catch(() => null);
-        if (lastUsed === null) continue;
-        if (now - lastUsed.mtimeMs > UNUSED_DAYS * 24 * 60 * 60 * 1000) {
-          await rm(folder(key), { recursive: true, force: true });
+        if (lastUsed === null || !isOld(lastUsed.mtimeMs)) continue;
+        if (!(await tryLock(key))) continue;
+        const stamp = await stat(join(folder(key), "last-used")).catch(
+          () => null,
+        );
+        if (stamp && !isOld(stamp.mtimeMs)) {
+          await release(key);
+          continue;
         }
+        const trash = join(root, `trash-${randomUUID()}`);
+        try {
+          await rename(folder(key), trash);
+        } catch (error) {
+          await release(key);
+          throw error;
+        }
+        await rm(trash, { recursive: true, force: true });
       }
     },
     async lock(key: string, signal: AbortSignal): Promise<() => Promise<void>> {
-      await mkdir(folder(key), { recursive: true });
-      const lockFile = join(folder(key), "lock");
-      const temp = `${lockFile}.${randomUUID()}.tmp`;
-      await writeFile(temp, String(process.pid));
-      try {
-        for (;;) {
-          if (await linkIfFree(temp, lockFile)) {
-            return () => rm(lockFile, { force: true });
-          }
-          if (await isHeld(lockFile)) {
-            await setTimeout(100, undefined, { signal });
-          } else {
-            // ponytail: two waiters clearing the same stale lock can race; fine for one person's machine.
-            await rm(lockFile, { force: true });
-          }
-        }
-      } finally {
-        await rm(temp, { force: true });
+      for (;;) {
+        await mkdir(folder(key), { recursive: true });
+        if (await tryLock(key)) return () => release(key);
+        await setTimeout(100, undefined, { signal });
       }
     },
     async fileKey(path: string): Promise<string> {
@@ -98,20 +116,21 @@ async function linkIfFree(from: string, to: string): Promise<boolean> {
     await link(from, to);
     return true;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "EEXIST" || code === "ENOENT") return false;
     throw error;
   }
 }
 
-async function isHeld(lockFile: string): Promise<boolean> {
+async function holderIsDead(lockFile: string): Promise<boolean> {
   const text = await readFile(lockFile, "utf8").catch(() => null);
   if (text === null) return false;
   const pid = Number(text);
-  if (!Number.isInteger(pid) || pid <= 0) return false;
+  if (!Number.isInteger(pid) || pid <= 0) return true;
   try {
     process.kill(pid, 0);
-    return true;
+    return false;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+    return (error as NodeJS.ErrnoException).code === "ESRCH";
   }
 }
