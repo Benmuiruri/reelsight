@@ -234,3 +234,5 @@ function indexText(manifest: Manifest): string {
     .join("\n")
     .concat("\n");
 }
+
+export { ReelsightError } from "../domain/errors.js";

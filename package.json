@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "build": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -27,5 +28,8 @@
   },
   "dependencies": {
     "zod": "^4.6.7"
+  },
+  "bin": {
+    "reelsight": "dist/cli/bin.js"
   }
 }
