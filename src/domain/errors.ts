@@ -1,5 +1,10 @@
 export type ErrorCode =
-  "BAD_TIME" | "PAST_END" | "MISSING_TOOL" | "PROCESS_FAILED" | "BAD_INPUT";
+  | "BAD_TIME"
+  | "PAST_END"
+  | "MISSING_TOOL"
+  | "PROCESS_FAILED"
+  | "BAD_INPUT"
+  | "NOT_FOUND";
 
 export class ReelsightError extends Error {
   constructor(
