@@ -97,3 +97,80 @@ function readWhisperJson(json: string) {
 function isMarker(text: string): boolean {
   return /^\[_[A-Z]+(_\d+)?_?\]$/.test(text);
 }
+
+export type TranscriptWarning =
+  | {
+      kind: "repetition";
+      start: Seconds;
+      end: Seconds;
+      text: string;
+      removed: number;
+    }
+  | { kind: "endsEarly"; lastSpeech: Seconds; mediaEnd: Seconds };
+
+const LOOP_LENGTH = 10;
+const KEEP = 3;
+
+/** Cuts whisper's repeat loops (the same word, or the same segment, 10+ times in a row) to their first 3 (C13). */
+export function collapseRepetitions(segments: Segment[]): {
+  segments: Segment[];
+  warnings: TranscriptWarning[];
+} {
+  const warnings: TranscriptWarning[] = [];
+  // ponytail: word loops are found inside one segment only; a loop crossing segments is missed.
+  const unique = collapse(segments, warnings);
+  const cleaned = unique.map((segment) => {
+    const words = collapse(segment.words, warnings);
+    return words.length === segment.words.length
+      ? segment
+      : { ...segment, text: words.map((w) => w.text).join(" "), words };
+  });
+  return { segments: cleaned, warnings };
+}
+
+/** Keeps the first 3 of every run of 10+ items with the same text, and records a warning per run. */
+function collapse<T extends { text: string; start: Seconds; end: Seconds }>(
+  items: T[],
+  warnings: TranscriptWarning[],
+): T[] {
+  const runs: T[][] = [];
+  for (const item of items) {
+    const run = runs.at(-1);
+    if (run?.[0] && comparable(run[0].text) === comparable(item.text)) {
+      run.push(item);
+    } else {
+      runs.push([item]);
+    }
+  }
+  return runs.flatMap((run) => {
+    const [first] = run;
+    const last = run.at(-1);
+    if (run.length < LOOP_LENGTH || !first || !last) return run;
+    warnings.push({
+      kind: "repetition",
+      start: first.start,
+      end: last.end,
+      text: first.text,
+      removed: run.length - KEEP,
+    });
+    return run.slice(0, KEEP);
+  });
+}
+
+function comparable(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+const ENDS_EARLY_SECONDS = 30;
+
+/** Warns when speech stops more than 30 s before the audio ends (C15). No speech at all is not a cut-off. */
+export function checkEndsEarly(
+  segments: Segment[],
+  audioSeconds: Seconds,
+): TranscriptWarning | null {
+  const lastSpeech = segments.at(-1)?.end;
+  if (lastSpeech === undefined) return null;
+  return audioSeconds - lastSpeech > ENDS_EARLY_SECONDS
+    ? { kind: "endsEarly", lastSpeech, mediaEnd: audioSeconds }
+    : null;
+}
