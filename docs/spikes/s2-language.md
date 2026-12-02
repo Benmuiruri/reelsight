@@ -10,8 +10,9 @@ little harm: a whole file in the "wrong" language still comes out correctly. The
 language **changes within one run**: then whisper translates or drops the speech after the change.
 
 **Decision (Ben, 2026-12-02): one language per video for now.** Transcribe the whole file in one
-run with `-l auto`. Then drop every segment that is less than half inside a speech region found by
-`whisper-vad-speech-segments`. This handles any video in a single language, at about a quarter of
+run with `-l auto`. Then add up how much of each segment overlaps the speech regions found by
+`whisper-vad-speech-segments` (all regions it touches, not just one), and drop the segment if that
+total is less than half its length. A zero-length segment is always dropped. This handles any video in a single language, at about a third of
 real time, with precise word times. Videos that switch language partway through are a known limit:
 the speech after the switch may come out translated or missing. Splitting per speech region fixes
 that (see below) but runs at about twice real time, so it is left for later (C14 is deferred).
@@ -73,7 +74,9 @@ after its true start, the same steady DTW delay as in S1.
    was not compared on its own with VAD or with pieces. It costs nothing, so 3.6 still passes it as
    the spec's guard against invented text.
 7. **A speech-region guard removes invented text cheaply.** After one normal run, a segment was
-   kept only if at least half of it lay inside a speech region. On `en-music.wav` this kept all 10
+   kept only if its overlap with all speech regions, added up, was at least half its length (a
+   zero-length segment was dropped). Adding up matters: in `words.wav` one segment spans many
+   one-word regions. On `en-music.wav` this kept all 10
    real sentences and dropped all 23 invented lines over the tones. On `en-fr-music.wav` it kept all
    20 sentences and dropped all 20 invented lines. On S1's `sentences.wav` and `words.wav` it kept
    everything. Finding the regions took 3.4 s for 63 s of audio.
@@ -113,7 +116,8 @@ why one language per video was chosen for now.
 - 3.3 `findRepetitions` also catches repeated segments, if Ben agrees to widen C13.
 - 3.5 `ensureModel` also fetches the VAD model `ggml-silero-v6.2.0.bin` (checksum in S1).
 - 3.6 runs `whisper-cli -l auto -nfa -dtw <preset> -sns -ojf` once on the whole file, runs
-  `whisper-vad-speech-segments`, and drops segments less than half inside a speech region. It does
+  `whisper-vad-speech-segments`, and drops each segment whose overlap with all speech regions, added up, is less than half its
+  length (zero-length segments are dropped too). It does
   not pass `--vad`. A file with no speech regions gives no transcript, which is the existing "no
   speech" case.
 - C14 (language per piece) is deferred to a later phase, tracked as issue #50.
