@@ -174,3 +174,16 @@ export function checkEndsEarly(
     ? { kind: "endsEarly", lastSpeech, mediaEnd: audioSeconds }
     : null;
 }
+
+const AROUND_SECONDS = 3;
+
+/** The words being spoken within 3 s either side of `at`, for one line of `index.txt`. Empty in a pause. */
+export function speechAround(segments: Segment[], at: Seconds): string {
+  const from = at - AROUND_SECONDS;
+  const to = at + AROUND_SECONDS;
+  return segments
+    .flatMap((segment) => segment.words)
+    .filter((word) => word.end > from && word.start < to)
+    .map((word) => word.text)
+    .join(" ");
+}

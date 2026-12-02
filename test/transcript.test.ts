@@ -4,6 +4,7 @@ import {
   checkEndsEarly,
   collapseRepetitions,
   parseWhisperJson,
+  speechAround,
   type Segment,
 } from "../src/domain/transcript.js";
 import type { Seconds } from "../src/domain/time.js";
@@ -136,5 +137,32 @@ describe("checkEndsEarly", () => {
     });
     expect(checkEndsEarly(speech, 31 as Seconds)).toBeNull();
     expect(checkEndsEarly([], 300 as Seconds)).toBeNull();
+  });
+});
+
+describe("speechAround", () => {
+  it("returns the words within 3 s of a moment, and nothing in a pause", () => {
+    // Words 0.5 s apart from 0 s: w0 at 0-0.5 ... w19 at 9.5-10. Then silence to 30 s.
+    const words = Array.from({ length: 20 }, (_, i) => `w${String(i)}`);
+    const talk = [segment(0, words.join(" ")), segment(30, "Back again.")];
+    expect(speechAround(talk, 5 as Seconds)).toBe(words.slice(4, 16).join(" "));
+    expect(speechAround(talk, 20 as Seconds)).toBe("");
+  });
+
+  it("includes a long word still being spoken, as in Japanese where a sentence is one word", () => {
+    const sentence: Segment = {
+      start: 0 as Seconds,
+      end: 20 as Seconds,
+      language: "ja",
+      text: "明日の朝九時に会議が始まります。",
+      words: [
+        {
+          text: "明日の朝九時に会議が始まります。",
+          start: 0 as Seconds,
+          end: 20 as Seconds,
+        },
+      ],
+    };
+    expect(speechAround([sentence], 10 as Seconds)).toBe(sentence.text);
   });
 });
