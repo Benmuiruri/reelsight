@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ReelsightError } from "../domain/errors.js";
-import { parseTime, type Seconds } from "../domain/time.js";
+import { parseTime, roundToTenth, type Seconds } from "../domain/time.js";
 import { run } from "./process.js";
 
 interface Stream {
@@ -78,28 +78,57 @@ function readSeconds(text: string | undefined): Seconds | null {
 export async function grabFrames(
   path: string,
   times: Seconds[],
-  { height, dir, signal }: { height: number; dir: string; signal: AbortSignal },
+  {
+    height,
+    pictureSeconds,
+    dir,
+    signal,
+  }: {
+    height: number;
+    pictureSeconds: Seconds;
+    dir: string;
+    signal: AbortSignal;
+  },
 ): Promise<{ at: Seconds; path: string }[]> {
+  const options = { timeout: 60_000, signal };
+  const lastSecond = pictureSeconds - 1;
   const grabbed = await fourAtATime(times, async (at) => {
     const out = join(dir, `${String(at)}.jpg`);
     const picture = ["-vf", `scale=-2:'min(${String(height)},ih)'`, out];
-    const options = { timeout: 60_000, signal };
-    const atTime = ["-ss", String(at), "-i", path, "-frames:v", "1"];
-    if (
-      (await tryFfmpeg([...atTime, ...picture], options)) &&
-      existsSync(out)
-    ) {
-      return { at, path: out };
+    const atTime = [
+      "-ss",
+      String(at),
+      "-i",
+      path,
+      "-frames:v",
+      "1",
+      ...picture,
+    ];
+    const nearEnd =
+      at > lastSecond && roundToTenth(at) <= roundToTenth(pictureSeconds);
+    if (!nearEnd) {
+      await ffmpeg(atTime, options);
+    } else if (!(await tryFfmpeg(atTime, options)) || !existsSync(out)) {
+      const lastFrame = [
+        "-ss",
+        String(Math.max(0, lastSecond)),
+        "-i",
+        path,
+        "-map",
+        "0:v:0",
+      ];
+      await ffmpeg([...lastFrame, "-update", "1", ...picture], options);
     }
-    const lastFrame = ["-sseof", "-1", "-i", path, "-update", "1"];
-    await run(
-      "ffmpeg",
-      ["-v", "error", "-y", ...lastFrame, ...picture],
-      options,
-    );
     return existsSync(out) ? { at, path: out } : null;
   });
   return grabbed.filter((frame) => frame !== null);
+}
+
+async function ffmpeg(
+  args: string[],
+  options: { timeout: number; signal: AbortSignal },
+): Promise<void> {
+  await run("ffmpeg", ["-v", "error", "-y", ...args], options);
 }
 
 async function tryFfmpeg(
@@ -107,7 +136,7 @@ async function tryFfmpeg(
   options: { timeout: number; signal: AbortSignal },
 ): Promise<boolean> {
   try {
-    await run("ffmpeg", ["-v", "error", "-y", ...args], options);
+    await ffmpeg(args, options);
     return true;
   } catch (error) {
     if (error instanceof ReelsightError && error.code === "PROCESS_FAILED") {
@@ -123,13 +152,19 @@ async function fourAtATime<T, R>(
 ): Promise<R[]> {
   const results: R[] = [];
   let next = 0;
+  let failure: { error: unknown } | undefined;
   const worker = async () => {
-    while (next < items.length) {
+    while (!failure && next < items.length) {
       const i = next++;
-      results[i] = await work(items[i] as T);
+      try {
+        results[i] = await work(items[i] as T);
+      } catch (error) {
+        failure ??= { error };
+      }
     }
   };
   await Promise.all(Array.from({ length: 4 }, worker));
+  if (failure) throw failure.error;
   return results;
 }
 
@@ -143,16 +178,15 @@ export async function tileSheets(
     const out = join(dir, `sheet-${String(i + 1)}.jpg`);
     const inputs = pictures.flatMap((picture) => ["-i", picture]);
     const joined = pictures.map((_, j) => `[${String(j)}]`).join("");
-    await run(
-      "ffmpeg",
+    await ffmpeg(
       [
-        ["-v", "error", "-y", ...inputs],
-        [
-          "-filter_complex",
-          `${joined}concat=n=${String(pictures.length)},tile=4x4`,
-        ],
-        ["-frames:v", "1", out],
-      ].flat(),
+        ...inputs,
+        "-filter_complex",
+        `${joined}concat=n=${String(pictures.length)},tile=4x4`,
+        "-frames:v",
+        "1",
+        out,
+      ],
       { timeout: 60_000, signal },
     );
     paths.push(out);

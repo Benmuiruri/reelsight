@@ -53,6 +53,7 @@ describe("grabFrames", () => {
       times,
       {
         height: 180,
+        pictureSeconds: 3 as Seconds,
         dir: await newDir(),
         signal,
       },
@@ -61,14 +62,23 @@ describe("grabFrames", () => {
     for (const frame of frames) expect(existsSync(frame.path)).toBe(true);
   });
 
-  it("reports a real ffmpeg failure instead of quietly leaving the picture out", async () => {
-    await expect(
-      grabFrames(await makeFixture("red-square.mp4"), [0.5] as Seconds[], {
-        height: 180,
-        dir: "/reelsight-no-such-folder",
-        signal,
-      }),
-    ).rejects.toMatchObject({ code: "PROCESS_FAILED" });
+  it("reports a real ffmpeg failure instead of quietly leaving the picture out or using the last frame", async () => {
+    const video = await makeFixture("red-square.mp4");
+    const dir = await newDir();
+    const cases = [
+      { at: 0.5, dir: "/reelsight-no-such-folder" },
+      { at: 10, dir },
+    ];
+    for (const { at, dir } of cases) {
+      await expect(
+        grabFrames(video, [at] as Seconds[], {
+          height: 180,
+          pictureSeconds: 3 as Seconds,
+          dir,
+          signal,
+        }),
+      ).rejects.toMatchObject({ code: "PROCESS_FAILED" });
+    }
   });
 });
 
@@ -90,7 +100,7 @@ describe("tileSheets", () => {
     const frames = await grabFrames(
       await makeFixture("red-square.mp4"),
       [0.5, 2.5] as Seconds[],
-      { height: 180, dir, signal },
+      { height: 180, pictureSeconds: 3 as Seconds, dir, signal },
     );
     const sheets = await tileSheets([frames.map((f) => f.path)], dir, signal);
     expect(sheets).toHaveLength(1);
