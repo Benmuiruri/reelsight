@@ -1,8 +1,16 @@
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { probe } from "../src/adapters/ffmpeg.js";
+import { grabFrames, probe, tileSheets } from "../src/adapters/ffmpeg.js";
+import type { Seconds } from "../src/domain/time.js";
 import { makeFixture } from "./fixtures.js";
 
 const signal = new AbortController().signal;
+const newDir = () => mkdtemp(join(tmpdir(), "reelsight-test-"));
 
 describe("probe", () => {
   it("C8: the picture length covers the whole picture, past the audio or with no audio", async () => {
@@ -34,5 +42,72 @@ describe("probe", () => {
     const song = await probe(await makeFixture("song-with-cover.mp3"), signal);
     expect(song.pictureSeconds).toBeNull();
     expect(song.audioSeconds).toBeCloseTo(2, 1);
+  });
+});
+
+describe("grabFrames", () => {
+  it("hands back the exact times it was given, with a picture even at the video's end", async () => {
+    const times = [0.5, 1.5, 3] as Seconds[];
+    const frames = await grabFrames(
+      await makeFixture("red-square.mp4"),
+      times,
+      {
+        height: 180,
+        pictureSeconds: 3 as Seconds,
+        dir: await newDir(),
+        signal,
+      },
+    );
+    expect(frames.map((f) => f.at)).toEqual(times);
+    for (const frame of frames) expect(existsSync(frame.path)).toBe(true);
+  });
+
+  it("reports a real ffmpeg failure instead of quietly leaving the picture out or using the last frame", async () => {
+    const video = await makeFixture("red-square.mp4");
+    const dir = await newDir();
+    const cases = [
+      { at: 0.5, dir: "/reelsight-no-such-folder" },
+      { at: 10, dir },
+    ];
+    for (const { at, dir } of cases) {
+      await expect(
+        grabFrames(video, [at] as Seconds[], {
+          height: 180,
+          pictureSeconds: 3 as Seconds,
+          dir,
+          signal,
+        }),
+      ).rejects.toMatchObject({ code: "PROCESS_FAILED" });
+    }
+  });
+});
+
+async function colourAt(image: string, x: number, y: number) {
+  const { stdout } = await promisify(execFile)(
+    "ffmpeg",
+    [
+      ["-v", "error", "-i", image, "-vf", `crop=2:2:${String(x)}:${String(y)}`],
+      ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+    ].flat(),
+    { encoding: "buffer" },
+  );
+  return stdout;
+}
+
+describe("tileSheets", () => {
+  it("C7: pictures after a gap still appear on the sheet", async () => {
+    const dir = await newDir();
+    const frames = await grabFrames(
+      await makeFixture("red-square.mp4"),
+      [0.5, 2.5] as Seconds[],
+      { height: 180, pictureSeconds: 3 as Seconds, dir, signal },
+    );
+    const sheets = await tileSheets([frames.map((f) => f.path)], dir, signal);
+    expect(sheets).toHaveLength(1);
+    // At 2.5 s the square sits at x 260-300, y 70-110; cell 2 starts at x 320.
+    const [red, green, blue] = await colourAt(sheets[0] as string, 600, 90);
+    expect(red).toBeGreaterThan(150);
+    expect(green).toBeLessThan(80);
+    expect(blue).toBeLessThan(80);
   });
 });
