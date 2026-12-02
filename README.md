@@ -36,6 +36,11 @@ That got me thinking with all the cool AI explainer videos or motion graphic vid
 - pnpm
 - ffmpeg and ffprobe
 
+## Cache
+
+reelsight keeps its work in `~/.cache/reelsight` (or `$XDG_CACHE_HOME/reelsight` when that is set),
+so asking about the same video again does not redo it. Set `REELSIGHT_CACHE` to use another folder.
+
 ## Development
 
 ```sh
