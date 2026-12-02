@@ -52,6 +52,7 @@ export function parseWhisperJson(json: string): Segment[] {
  * A token starting with a space begins a word; others ("ly", ".") join the word before.
  * A word ends where the next one starts, the last at the segment end, and never before it starts.
  */
+// ponytail: languages written without spaces (Japanese, Chinese) become one word per segment; split per token there (#53).
 function wordsOf(tokens: Token[], segmentEnd: Seconds): Word[] {
   const words: { text: string; start: Seconds }[] = [];
   for (const token of tokens) {
