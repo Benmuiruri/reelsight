@@ -1,3 +1,4 @@
 node_modules/
 docs/spec.md
 docs/decisions/
+dist/

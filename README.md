@@ -36,16 +36,49 @@ That got me thinking with all the cool AI explainer videos or motion graphic vid
 - pnpm
 - ffmpeg and ffprobe
 
+## Usage
+
+Build it once. For now the command runs as `node dist/cli/bin.js`:
+
+```sh
+pnpm install
+pnpm build
+```
+
+**Watch a video.** This makes the overview sheets and prints the video's key and the sheet files:
+
+```sh
+node dist/cli/bin.js watch talk.mp4 --no-speech
+```
+
+Speech is not supported yet, so a video with sound needs `--no-speech` for now. A video with no sound works
+without it. Web addresses are not supported yet either; download the video and pass the file.
+
+**Get full-size frames.** Pass the key that `watch` printed, or the video file itself, and the times you want:
+
+```sh
+node dist/cli/bin.js frames talk.mp4 --at 0:05,1:30
+node dist/cli/bin.js frames 6c18aeaa5d78ed04 --at 1:00-2:00/8
+```
+
+`--at` takes single times (`90`, `1:30`, `1:02:05.5`), a range (`1:00-2:00`, which gives 4 frames) or a range
+with a count (`1:00-2:00/8`, 1 to 40 frames). Separate several with commas.
+
+Add `--json` to either command to get the result as JSON. The command exits with 2 when the input is wrong
+and 1 for any other error.
+
 ## Cache
 
 reelsight keeps its work in `~/.cache/reelsight` (or `$XDG_CACHE_HOME/reelsight` when that is set),
 so asking about the same video again does not redo it. Set `REELSIGHT_CACHE` to use another folder.
+Folders for videos that have not been used for a while are deleted the next time you run `watch`.
 
 ## Development
 
 ```sh
 pnpm install
 pnpm check    # lint, then typecheck, then tests
+pnpm build    # compile into dist/
 pnpm format   # format all files with Prettier
 ```
 
