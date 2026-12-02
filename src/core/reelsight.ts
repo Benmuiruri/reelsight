@@ -38,7 +38,8 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
   };
 
   const findVideo = async (ref: string) => {
-    const key = FILE_KEY.test(ref) ? ref : await fileKeyOf(ref);
+    const file = FILE_KEY.test(ref) ? null : await fileOf(ref);
+    const key = file ? await store.fileKey(file.path) : ref;
     const manifest = await readManifest(key);
     if (!manifest) {
       throw new ReelsightError(
@@ -46,8 +47,10 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
         `${ref} has not been watched yet. Run reelsight watch first.`,
       );
     }
+    const path = file?.path ?? manifest.source.path;
+    if (!file) await checkUnchanged(path, key);
     await store.touch(key);
-    return { key, manifest };
+    return { key, manifest, path };
   };
 
   const fileOf = async (input: string) => {
@@ -61,8 +64,21 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
     return source;
   };
 
-  const fileKeyOf = async (input: string) =>
-    store.fileKey((await fileOf(input)).path);
+  const checkUnchanged = async (path: string, key: string) => {
+    const changed = new ReelsightError(
+      "NOT_FOUND",
+      `${path} has moved or changed since it was watched. Run reelsight watch on the file and use the key it gives.`,
+    );
+    let current: string;
+    try {
+      current = await store.fileKey((await fileOf(path)).path);
+    } catch (error) {
+      const { code } = error as { code?: string };
+      if (code === "BAD_INPUT" || code === "ENOENT") throw changed;
+      throw error;
+    }
+    if (current !== key) throw changed;
+  };
 
   const makeOverview = async (
     path: string,
@@ -116,13 +132,13 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
       await store.prune(Date.now());
       const release = await store.lock(key, signal);
       try {
-        const speechLater = new ReelsightError(
-          "BAD_INPUT",
-          `${input} has sound, and speech arrives in a later version. Pass --no-speech for now.`,
-        );
         const cached = await readManifest(key);
+        const lengths = cached ?? (await ffmpeg.probe(source.path, signal));
+        const pictureSeconds = checkRun(input, lengths, {
+          noSpeech,
+          audioOnly,
+        });
         if (cached) {
-          if (cached.audioSeconds !== null && !noSpeech) throw speechLater;
           const current = { ...cached, source };
           if (cached.source.path !== source.path) {
             await store.write(key, "manifest.json", JSON.stringify(current));
@@ -130,19 +146,7 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
           await store.touch(key);
           return current;
         }
-        const { audioSeconds, pictureSeconds } = await ffmpeg.probe(
-          source.path,
-          signal,
-        );
-        if (audioSeconds !== null && !noSpeech) throw speechLater;
-        if (pictureSeconds === null) {
-          throw new ReelsightError(
-            "BAD_INPUT",
-            audioSeconds === null
-              ? `${input} has no picture and no sound.`
-              : `${input} has no picture, so --no-speech would produce nothing.`,
-          );
-        }
+        const { audioSeconds } = lengths;
         const overview = await makeOverview(
           source.path,
           key,
@@ -177,16 +181,9 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
       spec: string,
       { signal = new AbortController().signal }: { signal?: AbortSignal } = {},
     ): Promise<{ at: Seconds; path: string }[]> {
-      const { key, manifest } = await findVideo(ref);
-      const original = manifest.source.path;
-      if ((await fileKeyOf(original).catch(() => null)) !== key) {
-        throw new ReelsightError(
-          "NOT_FOUND",
-          `${original} has moved or changed since it was watched. Run reelsight watch on the video again.`,
-        );
-      }
+      const { key, manifest, path } = await findVideo(ref);
       return ffmpeg.grabFrames(
-        original,
+        path,
         planFrames(spec, manifest.pictureSeconds),
         {
           height: 720,
@@ -197,6 +194,33 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
       );
     },
   };
+}
+
+function checkRun(
+  input: string,
+  {
+    audioSeconds,
+    pictureSeconds,
+  }: { audioSeconds: Seconds | null; pictureSeconds: Seconds | null },
+  { noSpeech, audioOnly }: { noSpeech: boolean; audioOnly: boolean },
+): Seconds {
+  const refuse = (why: string) =>
+    new ReelsightError("BAD_INPUT", `${input} ${why}`);
+  if (pictureSeconds === null && audioSeconds === null) {
+    throw refuse("has no picture and no sound.");
+  }
+  if (audioSeconds !== null && !noSpeech) {
+    const advice =
+      pictureSeconds !== null && !audioOnly ? " Pass --no-speech for now." : "";
+    throw refuse(`has sound, and speech arrives in a later version.${advice}`);
+  }
+  if (pictureSeconds === null) {
+    throw refuse("has no picture, so --no-speech would produce nothing.");
+  }
+  if (audioOnly) {
+    throw refuse("has no sound, so --audio-only would produce nothing.");
+  }
+  return pictureSeconds;
 }
 
 function indexText(manifest: Manifest): string {

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdtemp, rename } from "node:fs/promises";
+import { chmod, copyFile, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -40,12 +40,23 @@ describe("watch", () => {
       { file: "silent.mp4", options: { audioOnly: true, noSpeech: true } },
       { file: "song-with-cover.mp3", options: { noSpeech: true } },
       { file: "red-square.mp4", options: { noSpeech: false } },
+      { file: "silent.mp4", options: { audioOnly: true, noSpeech: false } },
     ] as const;
     for (const { file, options } of cases) {
       await expect(
         reelsight.watch(await makeFixture(file), options),
       ).rejects.toMatchObject({ code: "BAD_INPUT" });
     }
+  });
+
+  it("never advises --no-speech for a file with no picture", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const song = await makeFixture("song-with-cover.mp3");
+    const failure = reelsight.watch(song, { noSpeech: false });
+    await expect(failure).rejects.toMatchObject({ code: "BAD_INPUT" });
+    await expect(failure).rejects.not.toMatchObject({
+      message: expect.stringContaining("--no-speech") as string,
+    });
   });
 
   it("rejects --exec=touch /tmp/pwned with BAD_INPUT, and runs no program", async () => {
@@ -119,6 +130,29 @@ describe("frames", () => {
     await copyFile(await makeFixture("red-square.mp4"), video);
     await expect(reelsight.frames(manifest.id, "1")).rejects.toMatchObject({
       code: "NOT_FOUND",
+    });
+  });
+
+  it("reads the file it was given, not the copy watched last", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const dir = await newDir();
+    const [a, b] = [join(dir, "a.mp4"), join(dir, "b.mp4")];
+    for (const copy of [a, b]) {
+      await copyFile(await makeFixture("silent.mp4"), copy);
+      await reelsight.watch(copy, { noSpeech: false });
+    }
+    await rm(b);
+    await expect(reelsight.frames(a, "1")).resolves.toHaveLength(1);
+  });
+
+  it("reports an unreadable original as it is, not as NOT_FOUND", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const video = join(await newDir(), "talk.mp4");
+    await copyFile(await makeFixture("silent.mp4"), video);
+    const manifest = await reelsight.watch(video, { noSpeech: false });
+    await chmod(video, 0o000);
+    await expect(reelsight.frames(manifest.id, "1")).rejects.toMatchObject({
+      code: "EACCES",
     });
   });
 
