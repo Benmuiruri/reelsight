@@ -108,6 +108,12 @@ export async function grabFrames(
       at > lastSecond && roundToTenth(at) <= roundToTenth(pictureSeconds);
     if (!nearEnd) {
       await ffmpeg(atTime, options);
+      if (!existsSync(out)) {
+        throw new ReelsightError(
+          "PROCESS_FAILED",
+          `ffmpeg wrote no picture at ${String(at)} s into ${out}.`,
+        );
+      }
     } else if (!(await tryFfmpeg(atTime, options)) || !existsSync(out)) {
       const lastFrame = [
         "-ss",
