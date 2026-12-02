@@ -1,0 +1,313 @@
+{
+  "result": {
+    "language": "en"
+  },
+  "transcription": [
+    {
+      "timestamps": {
+        "from": "00:00:00,000",
+        "to": "00:00:02,600"
+      },
+      "offsets": {
+        "from": 0,
+        "to": 2600
+      },
+      "text": " The meeting starts at 9 tomorrow morning.",
+      "tokens": [
+        {
+          "text": "[_BEG_]",
+          "timestamps": {
+            "from": "00:00:00,000",
+            "to": "00:00:00,000"
+          },
+          "offsets": {
+            "from": 0,
+            "to": 0
+          },
+          "id": 50365,
+          "p": 0.96093,
+          "t_dtw": -1
+        },
+        {
+          "text": " The",
+          "timestamps": {
+            "from": "00:00:00,000",
+            "to": "00:00:00,200"
+          },
+          "offsets": {
+            "from": 0,
+            "to": 200
+          },
+          "id": 440,
+          "p": 0.996748,
+          "t_dtw": 58
+        },
+        {
+          "text": " meeting",
+          "timestamps": {
+            "from": "00:00:00,510",
+            "to": "00:00:00,660"
+          },
+          "offsets": {
+            "from": 510,
+            "to": 660
+          },
+          "id": 3440,
+          "p": 0.999832,
+          "t_dtw": 86
+        },
+        {
+          "text": " starts",
+          "timestamps": {
+            "from": "00:00:00,660",
+            "to": "00:00:00,930"
+          },
+          "offsets": {
+            "from": 660,
+            "to": 930
+          },
+          "id": 3719,
+          "p": 0.999624,
+          "t_dtw": 126
+        },
+        {
+          "text": " at",
+          "timestamps": {
+            "from": "00:00:01,060",
+            "to": "00:00:01,180"
+          },
+          "offsets": {
+            "from": 1060,
+            "to": 1180
+          },
+          "id": 412,
+          "p": 0.999298,
+          "t_dtw": 146
+        },
+        {
+          "text": " 9",
+          "timestamps": {
+            "from": "00:00:01,180",
+            "to": "00:00:01,380"
+          },
+          "offsets": {
+            "from": 1180,
+            "to": 1380
+          },
+          "id": 1722,
+          "p": 0.966969,
+          "t_dtw": 164
+        },
+        {
+          "text": " tomorrow",
+          "timestamps": {
+            "from": "00:00:01,380",
+            "to": "00:00:01,910"
+          },
+          "offsets": {
+            "from": 1380,
+            "to": 1910
+          },
+          "id": 4153,
+          "p": 0.987935,
+          "t_dtw": 208
+        },
+        {
+          "text": " morning",
+          "timestamps": {
+            "from": "00:00:01,910",
+            "to": "00:00:02,370"
+          },
+          "offsets": {
+            "from": 1910,
+            "to": 2370
+          },
+          "id": 2446,
+          "p": 0.999424,
+          "t_dtw": 258
+        },
+        {
+          "text": ".",
+          "timestamps": {
+            "from": "00:00:02,370",
+            "to": "00:00:02,590"
+          },
+          "offsets": {
+            "from": 2370,
+            "to": 2590
+          },
+          "id": 13,
+          "p": 0.993657,
+          "t_dtw": 306
+        },
+        {
+          "text": "[_TT_130]",
+          "timestamps": {
+            "from": "00:00:02,600",
+            "to": "00:00:02,600"
+          },
+          "offsets": {
+            "from": 2600,
+            "to": 2600
+          },
+          "id": 50495,
+          "p": 0.361499,
+          "t_dtw": -1
+        }
+      ]
+    },
+    {
+      "timestamps": {
+        "from": "00:00:03,820",
+        "to": "00:00:06,400"
+      },
+      "offsets": {
+        "from": 3820,
+        "to": 6400
+      },
+      "text": " Please bring the quarterly report and your laptop.",
+      "tokens": [
+        {
+          "text": " Please",
+          "timestamps": {
+            "from": "00:00:03,820",
+            "to": "00:00:03,820"
+          },
+          "offsets": {
+            "from": 3820,
+            "to": 3820
+          },
+          "id": 2555,
+          "p": 0.99992,
+          "t_dtw": 438
+        },
+        {
+          "text": " bring",
+          "timestamps": {
+            "from": "00:00:03,820",
+            "to": "00:00:03,820"
+          },
+          "offsets": {
+            "from": 3820,
+            "to": 3820
+          },
+          "id": 1565,
+          "p": 0.999952,
+          "t_dtw": 462
+        },
+        {
+          "text": " the",
+          "timestamps": {
+            "from": "00:00:03,820",
+            "to": "00:00:03,820"
+          },
+          "offsets": {
+            "from": 3820,
+            "to": 3820
+          },
+          "id": 264,
+          "p": 0.999861,
+          "t_dtw": 478
+        },
+        {
+          "text": " quarterly",
+          "timestamps": {
+            "from": "00:00:04,330",
+            "to": "00:00:04,520"
+          },
+          "offsets": {
+            "from": 4330,
+            "to": 4520
+          },
+          "id": 38633,
+          "p": 0.997263,
+          "t_dtw": 520
+        },
+        {
+          "text": " report",
+          "timestamps": {
+            "from": "00:00:04,520",
+            "to": "00:00:05,020"
+          },
+          "offsets": {
+            "from": 4520,
+            "to": 5020
+          },
+          "id": 2275,
+          "p": 0.999832,
+          "t_dtw": 564
+        },
+        {
+          "text": " and",
+          "timestamps": {
+            "from": "00:00:05,020",
+            "to": "00:00:05,230"
+          },
+          "offsets": {
+            "from": 5020,
+            "to": 5230
+          },
+          "id": 293,
+          "p": 0.986241,
+          "t_dtw": 584
+        },
+        {
+          "text": " your",
+          "timestamps": {
+            "from": "00:00:05,280",
+            "to": "00:00:05,550"
+          },
+          "offsets": {
+            "from": 5280,
+            "to": 5550
+          },
+          "id": 428,
+          "p": 0.999844,
+          "t_dtw": 598
+        },
+        {
+          "text": " laptop",
+          "timestamps": {
+            "from": "00:00:05,620",
+            "to": "00:00:06,100"
+          },
+          "offsets": {
+            "from": 5620,
+            "to": 6100
+          },
+          "id": 10732,
+          "p": 0.999754,
+          "t_dtw": 636
+        },
+        {
+          "text": ".",
+          "timestamps": {
+            "from": "00:00:06,100",
+            "to": "00:00:06,400"
+          },
+          "offsets": {
+            "from": 6100,
+            "to": 6400
+          },
+          "id": 13,
+          "p": 0.999739,
+          "t_dtw": 680
+        },
+        {
+          "text": "[_TT_320]",
+          "timestamps": {
+            "from": "00:00:06,400",
+            "to": "00:00:06,400"
+          },
+          "offsets": {
+            "from": 6400,
+            "to": 6400
+          },
+          "id": 50685,
+          "p": 0.292861,
+          "t_dtw": -1
+        }
+      ]
+    }
+  ]
+}
