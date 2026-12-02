@@ -50,6 +50,24 @@ export function openStore(root: string) {
     folder,
     write,
     touch: (key: string) => write(key, "last-used", ""),
+    async read(key: string, name: string): Promise<string | null> {
+      return readFile(join(folder(key), name), "utf8").catch(
+        (error: unknown) => {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+          throw error;
+        },
+      );
+    },
+    async makeFolder(
+      key: string,
+      name: string,
+      { empty }: { empty: boolean },
+    ): Promise<string> {
+      const path = join(folder(key), name);
+      if (empty) await rm(path, { recursive: true, force: true });
+      await mkdir(path, { recursive: true });
+      return path;
+    },
     async prune(now: number): Promise<void> {
       const videos = join(root, "videos");
       const entries = await readdir(videos, { withFileTypes: true }).catch(
