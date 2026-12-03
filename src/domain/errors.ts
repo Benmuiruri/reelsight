@@ -4,7 +4,8 @@ export type ErrorCode =
   | "MISSING_TOOL"
   | "PROCESS_FAILED"
   | "BAD_INPUT"
-  | "NOT_FOUND";
+  | "NOT_FOUND"
+  | "MODEL_CHECKSUM";
 
 export class ReelsightError extends Error {
   constructor(
