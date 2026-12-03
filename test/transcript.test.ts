@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import {
   checkEndsEarly,
+  clipToSpeech,
   collapseRepetitions,
   keepSpeech,
   parseSpeechRegions,
@@ -217,5 +218,35 @@ describe("parseSpeechRegions", () => {
       region(0.58, 2.81),
       region(3.33, 5.855),
     ]);
+  });
+});
+
+describe("clipToSpeech", () => {
+  it("ends a sentence where speech stops, not where whisper stretched it over music", () => {
+    const spoken = segment(28.5, "Remember to lock the door when you leave."); // words 28.5-32.5 s
+    const stretched = {
+      ...spoken,
+      end: 59.5 as Seconds,
+      words: [
+        ...spoken.words.slice(0, -1),
+        { text: "leave.", start: 32 as Seconds, end: 59.5 as Seconds },
+      ],
+    };
+    expect(clipToSpeech([stretched], [region(28.5, 32)])).toEqual([spoken]);
+  });
+
+  it("cuts a sentence stretched over music back to its own speech, even when talk resumes after", () => {
+    // Real run: speech 0.5-2.5 s, 20 s of tones, more speech. whisper ends "leave." at 22.9 s.
+    const leave = { text: "leave.", start: 2 as Seconds, end: 22.9 as Seconds };
+    const sentence = {
+      ...segment(0.5, "Remember"),
+      end: leave.end,
+      words: [leave],
+    };
+    const [clipped] = clipToSpeech(
+      [sentence],
+      [region(0.48, 2.46), region(22.43, 24.99)],
+    );
+    expect(clipped?.end).toBe(2.96);
   });
 });

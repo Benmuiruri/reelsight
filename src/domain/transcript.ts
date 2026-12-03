@@ -52,8 +52,8 @@ export function parseWhisperJson(json: string): Segment[] {
  * A token starting with a space begins a word; others ("ly", ".") join the word before.
  * A word ends where the next one starts, the last at the segment end, and never before it starts.
  */
-// ponytail: a word before a pause counts as spoken through it, and the last word of a segment can stretch over
-// music that follows (seen: 28 s). Clipping word ends to speech is #59.
+// ponytail: a word before a short pause counts as spoken through it; `clipToSpeech` only cuts ends back to the
+// speech regions, and the speech finder joins short pauses into one region.
 // ponytail: languages written without spaces (Japanese, Chinese) become one word per segment; split per token there (#53).
 function wordsOf(tokens: Token[], segmentEnd: Seconds): Word[] {
   const words: { text: string; start: Seconds }[] = [];
@@ -228,4 +228,29 @@ export function keepSpeech(
       segment.words.filter((word) => inSpeech(word.start)).length * 2 >=
         segment.words.length,
   );
+}
+
+/** Cuts word and sentence ends back to where speech stops: whisper stretches them over music that follows. */
+export function clipToSpeech(
+  segments: Segment[],
+  regions: SpeechRegion[],
+): Segment[] {
+  return segments.map((segment) => {
+    const words = segment.words.map((word) => {
+      // ponytail: cut at the end of the region the word starts in. A Japanese sentence is one word (#53), so
+      // one that runs over several regions loses its later part until #53 splits it.
+      const region = regions.find(
+        (r) =>
+          word.start >= r.start && word.start <= r.end + WORD_DELAY_SECONDS,
+      );
+      // ponytail: a word outside every region keeps whisper's end; it is in a sentence kept for its other words.
+      if (!region) return word;
+      const end = Math.min(
+        word.end,
+        region.end + WORD_DELAY_SECONDS,
+      ) as Seconds;
+      return { ...word, end };
+    });
+    return { ...segment, end: words.at(-1)?.end ?? segment.end, words };
+  });
 }

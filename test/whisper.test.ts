@@ -87,4 +87,28 @@ describe.skipIf(!enabled || !canSpeak)("whisperCpp (real whisper)", () => {
     },
     20 * MINUTES,
   );
+
+  it(
+    "ends the last sentence where speech stops, not over the music after it",
+    async () => {
+      const wav = await clip(
+        "Remember to lock the door when you leave.",
+        0.5,
+        30,
+      );
+      const whisper = await transcriber();
+      const segments = await whisper.transcribe(wav, {
+        signal,
+        audioSeconds: 33 as Seconds,
+      });
+      expect(segments.length).toBeGreaterThan(0);
+      // Speech ends near 3 s. Unclipped, whisper stretches this sentence to 7 s.
+      const ends = segments.flatMap((s) => [
+        s.end,
+        ...s.words.map((w) => w.end),
+      ]);
+      expect(Math.max(...ends)).toBeLessThan(5);
+    },
+    20 * MINUTES,
+  );
 });
