@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   checkEndsEarly,
   collapseRepetitions,
+  keepSpeech,
+  parseSpeechRegions,
   parseWhisperJson,
   speechAround,
   type Segment,
@@ -164,5 +166,56 @@ describe("speechAround", () => {
       ],
     };
     expect(speechAround([sentence], 10 as Seconds)).toBe(sentence.text);
+  });
+});
+
+const region = (start: number, end: number) => ({
+  start: start as Seconds,
+  end: end as Seconds,
+});
+
+describe("keepSpeech", () => {
+  it("drops sentences outside speech, keeps one spread over short speech regions", () => {
+    const real = segment(0, "the quick brown fox jumps over"); // 0-3 s
+    const invented = segment(30, "The train leaves every 20 minutes."); // over music
+    const empty = { ...segment(10, "Bye."), end: 10 as Seconds };
+    // Short regions with pauses between them: each word of the real sentence starts inside one.
+    const regions = [
+      region(0, 0.7),
+      region(1, 1.7),
+      region(2, 2.6),
+      region(10, 11),
+    ];
+    expect(keepSpeech([real, empty, invented], regions)).toEqual([real]);
+  });
+
+  it("keeps a sentence whose segment starts early, in the silence before the words", () => {
+    // whisper often starts a segment in the silence before the speech, so the segment
+    // edges understate how much of it is speech. The word times do not.
+    const late = {
+      ...segment(3, "the meeting starts at nine"),
+      start: 0 as Seconds,
+      end: 6 as Seconds,
+    };
+    expect(keepSpeech([late], [region(3, 5.6)])).toEqual([late]);
+  });
+
+  it("keeps a short reply whose word time runs late, just after its speech region ends", () => {
+    const reply = segment(3.3, "Yes.");
+    expect(keepSpeech([reply], [region(1, 3)])).toEqual([reply]);
+  });
+});
+
+describe("parseSpeechRegions", () => {
+  it("reads the speech finder's times, which count hundredths of a second", () => {
+    const text = [
+      "Detected 2 speech segments:",
+      "Speech segment 0: start = 58.00, end = 281.00",
+      "Speech segment 1: start = 333.00, end = 585.50",
+    ].join("\n");
+    expect(parseSpeechRegions(text)).toEqual([
+      region(0.58, 2.81),
+      region(3.33, 5.855),
+    ]);
   });
 });

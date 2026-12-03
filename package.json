@@ -13,6 +13,7 @@
     "lint": "eslint . && prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:whisper": "REELSIGHT_WHISPER_TESTS=1 vitest run test/whisper.test.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "format": "prettier --write .",
     "build": "tsc -p tsconfig.build.json"

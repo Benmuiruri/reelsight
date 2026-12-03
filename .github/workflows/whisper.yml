@@ -1,0 +1,23 @@
+name: Real whisper tests
+
+# Started by hand from the Actions tab: downloads a 490 MB model, so it does not run on every push.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  whisper:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install ffmpeg and whisper.cpp
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg whisper-cpp
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:whisper
