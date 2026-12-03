@@ -55,7 +55,14 @@ const installHints: Record<string, Partial<Record<NodeJS.Platform, string>>> = {
     linux: "Install it with: sudo apt-get install -y ffmpeg",
   },
   "whisper-cli": {
-    linux: "There is no apt package; build whisper.cpp from source.",
+    darwin: "Install it with: brew install whisper-cpp",
+    linux:
+      "There is no apt package; build whisper.cpp from source (see the README).",
+  },
+  "whisper-vad-speech-segments": {
+    darwin: "It comes with whisper.cpp: brew install whisper-cpp",
+    linux:
+      "It comes with whisper.cpp; build whisper.cpp from source (see the README).",
   },
 };
 

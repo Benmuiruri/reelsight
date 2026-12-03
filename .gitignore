@@ -2,3 +2,4 @@ node_modules/
 docs/spec.md
 docs/decisions/
 dist/
+.whisper-test-cache/

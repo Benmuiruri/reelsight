@@ -52,7 +52,8 @@ export function parseWhisperJson(json: string): Segment[] {
  * A token starting with a space begins a word; others ("ly", ".") join the word before.
  * A word ends where the next one starts, the last at the segment end, and never before it starts.
  */
-// ponytail: a word before a short pause inside a segment counts as spoken through the pause; #21 can clip word ends to speech regions.
+// ponytail: a word before a pause counts as spoken through it, and the last word of a segment can stretch over
+// music that follows (seen: 28 s). Clipping word ends to speech is #59.
 // ponytail: languages written without spaces (Japanese, Chinese) become one word per segment; split per token there (#53).
 function wordsOf(tokens: Token[], segmentEnd: Seconds): Word[] {
   const words: { text: string; start: Seconds }[] = [];
@@ -187,4 +188,44 @@ export function speechAround(segments: Segment[], at: Seconds): string {
     .filter((word) => word.end > from && word.start < to)
     .map((word) => word.text)
     .join(" ");
+}
+
+export interface SpeechRegion {
+  start: Seconds;
+  end: Seconds;
+}
+
+/** Reads `whisper-vad-speech-segments` output: `Speech segment 0: start = 58.00, end = 281.00`, in hundredths of a second. */
+export function parseSpeechRegions(text: string): SpeechRegion[] {
+  return [...text.matchAll(/start = ([\d.]+), end = ([\d.]+)/g)].map(
+    ([, start, end]) => ({
+      start: (Number(start) / 100) as Seconds,
+      end: (Number(end) / 100) as Seconds,
+    }),
+  );
+}
+
+/** Word times run up to 0.47 s late (whisper test S1), so a word may start just after its region ends. */
+const WORD_DELAY_SECONDS = 0.5;
+
+/**
+ * Keeps a sentence only if at least half of its words start inside a speech region. Drops text
+ * whisper invents over music (ADR 11) and sentences with no length. Word times are used, not the
+ * segment's edges, because whisper often starts a segment in the silence before the speech.
+ */
+export function keepSpeech(
+  segments: Segment[],
+  regions: SpeechRegion[],
+): Segment[] {
+  const inSpeech = (at: Seconds) =>
+    regions.some(
+      (region) => at >= region.start && at <= region.end + WORD_DELAY_SECONDS,
+    );
+  return segments.filter(
+    (segment) =>
+      segment.end > segment.start &&
+      segment.words.length > 0 &&
+      segment.words.filter((word) => inSpeech(word.start)).length * 2 >=
+        segment.words.length,
+  );
 }

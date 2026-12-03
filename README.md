@@ -35,6 +35,27 @@ That got me thinking with all the cool AI explainer videos or motion graphic vid
 - Node.js 24 or newer
 - pnpm
 - ffmpeg and ffprobe
+- whisper.cpp, for speech: the `whisper-cli` and `whisper-vad-speech-segments` programs
+
+### Installing whisper.cpp
+
+On macOS:
+
+```sh
+brew install whisper-cpp
+```
+
+On Linux there is no ready-made package, so build it from source:
+
+```sh
+git clone --depth 1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp
+cd whisper.cpp
+cmake -B build
+cmake --build build -j --config Release
+```
+
+Then add `whisper.cpp/build/bin` to your `PATH`. The speech model files are downloaded and checked
+the first time they are needed.
 
 ## Usage
 
@@ -83,6 +104,15 @@ pnpm format   # format all files with Prettier
 ```
 
 The tests generate small videos with ffmpeg, so `ffmpeg` and `ffprobe` must be on your `PATH`.
+
+Tests that run the real whisper are left out of `pnpm check`. Run them with:
+
+```sh
+pnpm test:whisper
+```
+
+They need macOS (they make their test speech with `say`) and whisper.cpp. The first run downloads a
+490 MB model into `.whisper-test-cache/`, never into your real cache.
 
 ## License
 
