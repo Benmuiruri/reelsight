@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Seconds } from "../domain/time.js";
 import {
+  clipToSpeech,
   keepSpeech,
   parseSpeechRegions,
   parseWhisperJson,
@@ -19,7 +20,8 @@ export interface TranscribeOptions {
 
 /**
  * The real transcriber (ADR 11): one whisper-cli run over the whole file, then `keepSpeech` drops
- * text outside the speech regions found by whisper-vad-speech-segments.
+ * text outside the speech regions found by whisper-vad-speech-segments, and `clipToSpeech` cuts
+ * word ends back to them.
  */
 export function whisperCpp({
   model,
@@ -58,7 +60,8 @@ export function whisperCpp({
           ["-vm", vadModelPath, "-f", wav],
           { timeout, signal },
         );
-        return keepSpeech(segments, parseSpeechRegions(stdout));
+        const regions = parseSpeechRegions(stdout);
+        return clipToSpeech(keepSpeech(segments, regions), regions);
       } finally {
         await rm(dir, { recursive: true, force: true });
       }
