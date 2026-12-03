@@ -92,7 +92,7 @@ async function download(
   try {
     for await (const chunk of response.body) {
       hash.update(chunk);
-      await file.write(chunk);
+      await file.writeFile(chunk);
     }
   } finally {
     await file.close();
