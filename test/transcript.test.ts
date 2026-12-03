@@ -249,4 +249,11 @@ describe("clipToSpeech", () => {
     );
     expect(clipped?.end).toBe(2.96);
   });
+
+  it("cuts a word at the end of the region it starts in, not the one just before it", () => {
+    const word = { text: "Hello", start: 1 as Seconds, end: 10 as Seconds };
+    const sentence = { ...segment(1, "Hello"), end: word.end, words: [word] };
+    const [clipped] = clipToSpeech([sentence], [region(0, 0.7), region(1, 2)]);
+    expect(clipped?.end).toBe(2.5);
+  });
 });

@@ -239,7 +239,7 @@ export function clipToSpeech(
     const words = segment.words.map((word) => {
       // ponytail: cut at the end of the region the word starts in. A Japanese sentence is one word (#53), so
       // one that runs over several regions loses its later part until #53 splits it.
-      const region = regions.find(
+      const region = regions.findLast(
         (r) =>
           word.start >= r.start && word.start <= r.end + WORD_DELAY_SECONDS,
       );
