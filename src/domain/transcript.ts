@@ -52,6 +52,7 @@ export function parseWhisperJson(json: string): Segment[] {
  * A token starting with a space begins a word; others ("ly", ".") join the word before.
  * A word ends where the next one starts, the last at the segment end, and never before it starts.
  */
+// ponytail: a word before a short pause inside a segment counts as spoken through the pause; #21 can clip word ends to speech regions.
 // ponytail: languages written without spaces (Japanese, Chinese) become one word per segment; split per token there (#53).
 function wordsOf(tokens: Token[], segmentEnd: Seconds): Word[] {
   const words: { text: string; start: Seconds }[] = [];
@@ -173,4 +174,17 @@ export function checkEndsEarly(
   return audioSeconds - lastSpeech > ENDS_EARLY_SECONDS
     ? { kind: "endsEarly", lastSpeech, mediaEnd: audioSeconds }
     : null;
+}
+
+const AROUND_SECONDS = 3;
+
+/** The words being spoken within 3 s either side of `at`, for one line of `index.txt`. Empty in a pause. */
+export function speechAround(segments: Segment[], at: Seconds): string {
+  const from = at - AROUND_SECONDS;
+  const to = at + AROUND_SECONDS;
+  return segments
+    .flatMap((segment) => segment.words)
+    .filter((word) => word.end > from && word.start < to)
+    .map((word) => word.text)
+    .join(" ");
 }
