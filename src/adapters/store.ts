@@ -68,6 +68,8 @@ export function openStore(root: string) {
       await mkdir(path, { recursive: true });
       return path;
     },
+    remove: (key: string, name: string) =>
+      rm(join(folder(key), name), { recursive: true, force: true }),
     async prune(now: number): Promise<void> {
       const videos = join(root, "videos");
       const entries = await readdir(videos, { withFileTypes: true }).catch(

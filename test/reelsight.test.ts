@@ -4,23 +4,109 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
-import { grabFrames, probe, tileSheets } from "../src/adapters/ffmpeg.js";
+import {
+  FAKE_SEGMENTS,
+  fakeTranscriber,
+} from "../src/adapters/fake-transcriber.js";
+import {
+  grabFrames,
+  probe,
+  tileSheets,
+  toWav,
+} from "../src/adapters/ffmpeg.js";
 import { parseSource } from "../src/adapters/source.js";
 import { openStore } from "../src/adapters/store.js";
 import { createReelsight, type Deps } from "../src/core/reelsight.js";
+import type { Manifest } from "../src/domain/manifest.js";
 import { makeFixture } from "./fixtures.js";
 
 const newDir = () => mkdtemp(join(tmpdir(), "reelsight-test-"));
 
 async function realDeps(): Promise<Deps> {
   return {
-    ffmpeg: { probe, grabFrames, tileSheets },
+    ffmpeg: { probe, grabFrames, tileSheets, toWav },
     store: openStore(await newDir()),
     parseSource,
+    transcriber: fakeTranscriber(),
   };
 }
 
+const sheetsOf = (manifest: Manifest) =>
+  manifest.kind === "video" ? manifest.overview.sheets : [];
+
 describe("watch", () => {
+  it("puts the speech of a video with sound in the manifest and beside its picture in index.txt", async () => {
+    const deps = await realDeps();
+    const manifest = await createReelsight(deps).watch(
+      await makeFixture("red-square.mp4"),
+      { noSpeech: false },
+    );
+    expect(manifest.transcript).toEqual({
+      status: "done",
+      segments: FAKE_SEGMENTS,
+      warnings: [],
+    });
+    const index = await deps.store.read(manifest.id, "index.txt");
+    expect(index?.split("\n")[1]).toBe("00:00.3  sheet 1, tile 2  Hello");
+  });
+
+  it("transcribes a video once, and again only with fresh", async () => {
+    const transcriber = fakeTranscriber();
+    const reelsight = createReelsight({ ...(await realDeps()), transcriber });
+    const video = await makeFixture("red-square.mp4");
+    await reelsight.watch(video, { noSpeech: false });
+    await reelsight.watch(video, { noSpeech: false });
+    expect(transcriber.calls).toHaveLength(1);
+    await reelsight.watch(video, { noSpeech: false, fresh: true });
+    expect(transcriber.calls).toHaveLength(2);
+  });
+
+  it("transcribes a video that was first watched without speech, and keeps its sheets", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const video = await makeFixture("red-square.mp4");
+    const silent = await reelsight.watch(video, { noSpeech: true });
+    const heard = await reelsight.watch(video, { noSpeech: false });
+    expect(heard.transcript.status).toBe("done");
+    expect(sheetsOf(heard)).toHaveLength(1);
+    expect(sheetsOf(heard)).toEqual(sheetsOf(silent));
+    for (const sheet of sheetsOf(heard)) {
+      expect(existsSync(sheet.path)).toBe(true);
+    }
+  });
+
+  it("redoes a video whose fresh run stopped while its sheets were rebuilt", async () => {
+    const deps = await realDeps();
+    const video = await makeFixture("silent.mp4");
+    await createReelsight(deps).watch(video, { noSpeech: false });
+    const failing = createReelsight({
+      ...deps,
+      ffmpeg: {
+        ...deps.ffmpeg,
+        tileSheets: () => Promise.reject(new Error("stopped")),
+      },
+    });
+    await expect(
+      failing.watch(video, { noSpeech: false, fresh: true }),
+    ).rejects.toThrow("stopped");
+    const after = await createReelsight(deps).watch(video, { noSpeech: false });
+    expect(sheetsOf(after)).toHaveLength(1);
+    for (const sheet of sheetsOf(after)) {
+      expect(existsSync(sheet.path)).toBe(true);
+    }
+  });
+
+  it("accepts only the two speech models, and passes model, language and prompt to the transcriber", async () => {
+    const transcriber = fakeTranscriber();
+    const reelsight = createReelsight({ ...(await realDeps()), transcriber });
+    const video = await makeFixture("red-square.mp4");
+    await expect(
+      reelsight.watch(video, { noSpeech: false, model: "silero-v6.2.0" }),
+    ).rejects.toMatchObject({ code: "BAD_INPUT" });
+    const asked = { model: "small", language: "sw", prompt: "Nairobi" };
+    await reelsight.watch(video, { noSpeech: false, ...asked });
+    expect(transcriber.calls).toMatchObject([asked]);
+  });
+
   it("C8b: a video with no audio stream gets an overview and no transcript", async () => {
     const reelsight = createReelsight(await realDeps());
     const manifest = await reelsight.watch(await makeFixture("silent.mp4"), {
@@ -28,8 +114,8 @@ describe("watch", () => {
     });
     expect(manifest.kind).toBe("video");
     expect(manifest.transcript).toEqual({ status: "none", reason: "noAudio" });
-    expect(manifest.overview.sheets.length).toBeGreaterThan(0);
-    for (const sheet of manifest.overview.sheets) {
+    expect(sheetsOf(manifest).length).toBeGreaterThan(0);
+    for (const sheet of sheetsOf(manifest)) {
       expect(existsSync(sheet.path)).toBe(true);
     }
   });
@@ -39,7 +125,6 @@ describe("watch", () => {
     const cases = [
       { file: "silent.mp4", options: { audioOnly: true, noSpeech: true } },
       { file: "song-with-cover.mp3", options: { noSpeech: true } },
-      { file: "red-square.mp4", options: { noSpeech: false } },
       { file: "silent.mp4", options: { audioOnly: true, noSpeech: false } },
     ] as const;
     for (const { file, options } of cases) {
@@ -49,14 +134,38 @@ describe("watch", () => {
     }
   });
 
-  it("never advises --no-speech for a file with no picture", async () => {
-    const reelsight = createReelsight(await realDeps());
-    const song = await makeFixture("song-with-cover.mp3");
-    const failure = reelsight.watch(song, { noSpeech: false });
-    await expect(failure).rejects.toMatchObject({ code: "BAD_INPUT" });
-    await expect(failure).rejects.not.toMatchObject({
-      message: expect.stringContaining("--no-speech") as string,
+  it("gives a file with sound and no picture a transcript and no sheets, and frames refuses it", async () => {
+    const deps = await realDeps();
+    const reelsight = createReelsight(deps);
+    const manifest = await reelsight.watch(
+      await makeFixture("song-with-cover.mp3"),
+      { noSpeech: false },
+    );
+    expect(manifest).toMatchObject({
+      kind: "audio",
+      transcript: { status: "done" },
     });
+    expect(manifest).not.toHaveProperty("overview");
+    const index = await deps.store.read(manifest.id, "index.txt");
+    expect(index?.split("\n")[0]).toMatch(/ {2}Hello there\.$/);
+    await expect(reelsight.frames(manifest.id, "1")).rejects.toMatchObject({
+      code: "BAD_INPUT",
+    });
+  });
+
+  it("makes no sheets with audioOnly, and adds them when pictures are asked for later", async () => {
+    const transcriber = fakeTranscriber();
+    const reelsight = createReelsight({ ...(await realDeps()), transcriber });
+    const video = await makeFixture("red-square.mp4");
+    const heard = await reelsight.watch(video, {
+      noSpeech: false,
+      audioOnly: true,
+    });
+    expect(heard.kind).toBe("audio");
+    const full = await reelsight.watch(video, { noSpeech: false });
+    expect(sheetsOf(full)).toHaveLength(1);
+    expect(full.transcript).toEqual(heard.transcript);
+    expect(transcriber.calls).toHaveLength(1);
   });
 
   it("rejects --exec=touch /tmp/pwned with BAD_INPUT, and runs no program", async () => {
@@ -71,6 +180,7 @@ describe("watch", () => {
         probe: record("probe"),
         grabFrames: record("grabFrames"),
         tileSheets: record("tileSheets"),
+        toWav: record("toWav"),
       },
     });
     await expect(
@@ -105,6 +215,15 @@ describe("frames", () => {
       expect(frames.map((f) => f.at)).toEqual([1]);
       for (const frame of frames) expect(existsSync(frame.path)).toBe(true);
     }
+  });
+
+  it("gets frames from a video that was watched with audioOnly", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const manifest = await reelsight.watch(
+      await makeFixture("red-square.mp4"),
+      { noSpeech: false, audioOnly: true },
+    );
+    await expect(reelsight.frames(manifest.id, "1")).resolves.toHaveLength(1);
   });
 
   it("says NOT_FOUND when the original has moved, and watch on the new path fixes it", async () => {

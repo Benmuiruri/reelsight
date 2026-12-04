@@ -1,15 +1,18 @@
 import { parseArgs } from "node:util";
 import { compose } from "../compose.js";
-import { ReelsightError } from "../core/reelsight.js";
+import { ReelsightError, type TranscriptWarning } from "../core/reelsight.js";
 
 export interface Io {
   env: NodeJS.ProcessEnv;
+  /** Stops the running command when aborted (Ctrl-C). */
+  signal?: AbortSignal;
   stdout: (text: string) => void;
   stderr: (text: string) => void;
 }
 
 const USAGE = `Usage:
-  reelsight watch <file> [--no-speech] [--audio-only] [--json]
+  reelsight watch <file> [--no-speech] [--audio-only] [--fresh] [--json]
+                  [--model large-v3-turbo|small] [--language <code>] [--prompt <rare words>]
   reelsight frames <key or file> --at <times> [--json]
 `;
 
@@ -17,11 +20,12 @@ const BAD_INPUT_CODES = new Set(["BAD_INPUT", "BAD_TIME", "PAST_END"]);
 
 export async function main(
   argv: string[],
-  { env, stdout, stderr }: Io,
+  { env, stdout, stderr, signal = new AbortController().signal }: Io,
+  make = compose,
 ): Promise<number> {
   try {
     const [command, ...args] = argv;
-    const reelsight = compose(env);
+    const reelsight = make(env, stderr);
     if (command === "watch") {
       const { values, positionals } = parseArgs({
         args,
@@ -29,20 +33,37 @@ export async function main(
         options: {
           "no-speech": { type: "boolean", default: false },
           "audio-only": { type: "boolean", default: false },
+          fresh: { type: "boolean", default: false },
+          model: { type: "string" },
+          language: { type: "string" },
+          prompt: { type: "string" },
           json: { type: "boolean", default: false },
         },
       });
       const manifest = await reelsight.watch(onlyOne(positionals), {
         noSpeech: values["no-speech"],
         audioOnly: values["audio-only"],
+        fresh: values.fresh,
+        model: values.model,
+        language: values.language,
+        prompt: values.prompt,
+        signal,
       });
       stdout(
         values.json
           ? toJson(manifest)
           : [
               `key: ${manifest.id}`,
-              "sheets:",
-              ...manifest.overview.sheets.map((sheet) => `  ${sheet.path}`),
+              `index: ${reelsight.indexFile(manifest.id)}`,
+              ...(manifest.kind === "video"
+                ? [
+                    "sheets:",
+                    ...manifest.overview.sheets.map((s) => `  ${s.path}`),
+                  ]
+                : []),
+              ...(manifest.transcript.status === "done"
+                ? manifest.transcript.warnings.map(warningLine)
+                : []),
               "",
             ].join("\n"),
       );
@@ -58,7 +79,9 @@ export async function main(
         },
       });
       if (values.at === undefined) throw usage("frames needs --at <times>.");
-      const frames = await reelsight.frames(onlyOne(positionals), values.at);
+      const frames = await reelsight.frames(onlyOne(positionals), values.at, {
+        signal,
+      });
       stdout(
         values.json
           ? toJson(frames)
@@ -70,18 +93,29 @@ export async function main(
       command === undefined ? "Give a command." : `Unknown command ${command}.`,
     );
   } catch (error) {
+    if (signal.aborted) {
+      stderr("Stopped.\n");
+      return 1;
+    }
     if (error instanceof ReelsightError) {
       stderr(`${error.message}\n`);
       return BAD_INPUT_CODES.has(error.code) ? 2 : 1;
     }
-    const { code, message } = error as { code?: string; message?: string };
+    const { code, message } = error as { code?: unknown; message?: string };
     stderr(`${message ?? String(error)}\n`);
-    if (code?.startsWith("ERR_PARSE_ARGS")) {
+    if (typeof code === "string" && code.startsWith("ERR_PARSE_ARGS")) {
       stderr(USAGE);
       return 2;
     }
     return 1;
   }
+}
+
+function warningLine(warning: TranscriptWarning): string {
+  const s = (seconds: number) => `${String(seconds)} s`;
+  return warning.kind === "repetition"
+    ? `warning: "${warning.text}" was repeated from ${s(warning.start)} to ${s(warning.end)}; ${String(warning.removed)} repeats were removed`
+    : `warning: speech stops at ${s(warning.lastSpeech)}, but the sound runs to ${s(warning.mediaEnd)}`;
 }
 
 function onlyOne(positionals: string[]): string {

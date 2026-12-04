@@ -33,16 +33,12 @@ async function clip(text: string, silence: number, tones: number) {
   return wav;
 }
 
-async function transcriber() {
+function transcriber() {
   const opts = {
     root: join(import.meta.dirname, "../.whisper-test-cache"),
     signal,
   };
-  return whisperCpp({
-    model: "small",
-    modelPath: await ensureModel("small", opts),
-    vadModelPath: await ensureModel("silero-v6.2.0", opts),
-  });
+  return whisperCpp((name) => ensureModel(name, opts));
 }
 
 describe.skipIf(!enabled || !canSpeak)("whisperCpp (real whisper)", () => {
@@ -54,9 +50,10 @@ describe.skipIf(!enabled || !canSpeak)("whisperCpp (real whisper)", () => {
         2,
         1,
       );
-      const whisper = await transcriber();
+      const whisper = transcriber();
       const segments = await whisper.transcribe(wav, {
         signal,
+        model: "small",
         audioSeconds: 6 as Seconds,
       });
       expect(segments.map((s) => s.text).join(" ")).toMatch(/meeting starts/i);
@@ -75,9 +72,10 @@ describe.skipIf(!enabled || !canSpeak)("whisperCpp (real whisper)", () => {
         0.5,
         30,
       );
-      const whisper = await transcriber();
+      const whisper = transcriber();
       const segments = await whisper.transcribe(wav, {
         signal,
+        model: "small",
         audioSeconds: 33 as Seconds,
       });
       expect(segments.length).toBeGreaterThan(0);
@@ -96,9 +94,10 @@ describe.skipIf(!enabled || !canSpeak)("whisperCpp (real whisper)", () => {
         0.5,
         30,
       );
-      const whisper = await transcriber();
+      const whisper = transcriber();
       const segments = await whisper.transcribe(wav, {
         signal,
+        model: "small",
         audioSeconds: 33 as Seconds,
       });
       expect(segments.length).toBeGreaterThan(0);
