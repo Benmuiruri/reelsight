@@ -47,3 +47,44 @@ function pictureHash(gray: Uint8Array): boolean[] {
 function bitsApart(a: boolean[], b: boolean[]): number {
   return a.filter((bit, i) => bit !== b[i]).length;
 }
+
+const MAX_GAP = 10;
+const TILES_PER_SHEET = 16;
+
+/** Scene ends in the range, plus evenly spaced tiles so no gap is over MAX_GAP and the last sheet is full. */
+export function planScan(
+  range: { start: Seconds; end: Seconds },
+  ends: Seconds[],
+): Seconds[] {
+  const inside = ends
+    .filter((t) => range.start <= t && t < range.end)
+    .sort((a, b) => a - b);
+  const edges = [range.start, ...inside, range.end];
+  const gaps = edges.slice(1).map((end, i) => {
+    const start = edges[i] ?? range.start;
+    return {
+      start,
+      end,
+      added: Math.max(0, Math.ceil((end - start) / MAX_GAP) - 1),
+    };
+  });
+  const spacing = (gap: (typeof gaps)[number]) =>
+    (gap.end - gap.start) / (gap.added + 1);
+  const count = inside.length + gaps.reduce((sum, g) => sum + g.added, 0);
+  const sheetsFull =
+    Math.max(1, Math.ceil(count / TILES_PER_SHEET)) * TILES_PER_SHEET;
+  for (let missing = sheetsFull - count; missing > 0; missing--) {
+    const widest = gaps.reduce((best, g) =>
+      spacing(g) > spacing(best) ? g : best,
+    );
+    widest.added++;
+  }
+  const fillTiles = gaps.flatMap((g) =>
+    Array.from(
+      { length: g.added },
+      (_, j) =>
+        (g.start + ((g.end - g.start) * (j + 1)) / (g.added + 1)) as Seconds,
+    ),
+  );
+  return [...inside, ...fillTiles].sort((a, b) => a - b);
+}
