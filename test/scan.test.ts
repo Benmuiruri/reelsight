@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { sceneEnds } from "../src/domain/scan.js";
+import type { Seconds } from "../src/domain/time.js";
+
+const picture = (pixel: (row: number, column: number) => number) =>
+  Uint8Array.from({ length: 72 }, (_, i) => pixel(Math.floor(i / 9), i % 9));
+
+const brighterToTheRight = picture((_, column) => column * 10);
+const darkerToTheRight = picture((_, column) => 80 - column * 10);
+const everyThirdColumn = picture((_, column) => (column % 3) * 50);
+/** Contrast 11: just under the limit of 12. */
+const nearlyBlack = picture((row, column) => ((row + column) % 2) * 11);
+/** Exactly 6 bits from brighterToTheRight: the top row dips and rises. */
+const almostBrighterToTheRight = picture((row, column) =>
+  row === 0 ? Math.abs(60 - column * 10) : column * 10,
+);
+
+/** Frames 0.5 s apart; each scene opens with a cut (score 1) and then holds at score 0.3, not a cut. */
+function framesOf(scenes: { gray: Uint8Array; frames: number }[]) {
+  return scenes
+    .flatMap(({ gray, frames }, scene) =>
+      Array.from({ length: frames }, (_, i) => ({
+        score: i === 0 && scene > 0 ? 1 : 0.3,
+        gray,
+      })),
+    )
+    .map((frame, i) => ({ ...frame, at: (i * 0.5) as Seconds }));
+}
+
+describe("sceneEnds", () => {
+  it("C11: a tile at the end of each scene, but none for scenes under 1 s, flat scenes or repeats", () => {
+    const frames = framesOf([
+      { gray: brighterToTheRight, frames: 4 }, // kept: ends at 1.5
+      { gray: everyThirdColumn, frames: 1 }, // under 1 s
+      { gray: nearlyBlack, frames: 3 }, // flat
+      { gray: darkerToTheRight, frames: 3 }, // kept: ends at 5.0
+      { gray: almostBrighterToTheRight, frames: 3 }, // repeat of the first scene
+    ]);
+    expect(sceneEnds(frames)).toEqual([1.5, 5]);
+  });
+});
