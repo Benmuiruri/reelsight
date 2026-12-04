@@ -208,6 +208,8 @@ export function createReelsight({
             ? cached
             : await ffmpeg.probe(source.path, signal);
         checkRun(input, lengths, { noSpeech, audioOnly });
+        // A fresh run empties the sheets folder, so a stored manifest left behind would list deleted files.
+        if (fresh) await store.remove(key, "manifest.json");
         const { audioSeconds, pictureSeconds } = lengths;
         const stored = cached?.transcript;
         const transcript = await transcriptFor(
@@ -262,22 +264,23 @@ export function createReelsight({
       { signal = new AbortController().signal }: { signal?: AbortSignal } = {},
     ): Promise<{ at: Seconds; path: string }[]> {
       const { key, manifest, path } = await findVideo(ref);
-      if (manifest.kind !== "video") {
+      // A video watched with --audio-only is stored without its picture length.
+      const pictureSeconds =
+        manifest.kind === "video"
+          ? manifest.pictureSeconds
+          : (await ffmpeg.probe(path, signal)).pictureSeconds;
+      if (pictureSeconds === null) {
         throw new ReelsightError(
           "BAD_INPUT",
           `${ref} has sound only, so there are no frames to get.`,
         );
       }
-      return ffmpeg.grabFrames(
-        path,
-        planFrames(spec, manifest.pictureSeconds),
-        {
-          height: 720,
-          pictureSeconds: manifest.pictureSeconds,
-          dir: await store.makeFolder(key, "frames", { empty: false }),
-          signal,
-        },
-      );
+      return ffmpeg.grabFrames(path, planFrames(spec, pictureSeconds), {
+        height: 720,
+        pictureSeconds,
+        dir: await store.makeFolder(key, "frames", { empty: false }),
+        signal,
+      });
     },
   };
 }
