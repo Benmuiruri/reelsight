@@ -16,6 +16,11 @@ export interface Segment {
   words: Word[];
 }
 
+export const DEFAULT_MODEL = "large-v3-turbo";
+
+/** The models `watch` can transcribe with (ADR 10). */
+export const SPEECH_MODELS: string[] = [DEFAULT_MODEL, "small"];
+
 const tokenSchema = z.object({ text: z.string(), t_dtw: z.number() });
 type Token = z.infer<typeof tokenSchema>;
 
@@ -179,10 +184,18 @@ export function checkEndsEarly(
 
 const AROUND_SECONDS = 3;
 
-/** The words being spoken within 3 s either side of `at`, for one line of `index.txt`. Empty in a pause. */
-export function speechAround(segments: Segment[], at: Seconds): string {
-  const from = at - AROUND_SECONDS;
-  const to = at + AROUND_SECONDS;
+/**
+ * The words being spoken within 3 s either side of `at`, for one line of `index.txt`. Empty in a pause.
+ * `most` narrows the 3 s, so lines for pictures close together do not repeat each other's words.
+ */
+export function speechAround(
+  segments: Segment[],
+  at: Seconds,
+  most = Infinity,
+): string {
+  const reach = Math.min(AROUND_SECONDS, most);
+  const from = at - reach;
+  const to = at + reach;
   return segments
     .flatMap((segment) => segment.words)
     .filter((word) => word.end > from && word.start < to)

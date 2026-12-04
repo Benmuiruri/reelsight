@@ -130,6 +130,23 @@ export async function grabFrames(
   return grabbed.filter((frame) => frame !== null);
 }
 
+/** Writes the first sound track as the 16 kHz mono wav whisper reads, and returns its path. */
+export async function toWav(
+  path: string,
+  dir: string,
+  { audioSeconds, signal }: { audioSeconds: Seconds; signal: AbortSignal },
+): Promise<string> {
+  const out = join(dir, "audio.wav");
+  await ffmpeg(
+    [
+      ["-i", path, "-vn", "-map", "0:a:0"],
+      ["-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", out],
+    ].flat(),
+    { timeout: Math.max(60, audioSeconds) * 1000, signal },
+  );
+  return out;
+}
+
 async function ffmpeg(
   args: string[],
   options: { timeout: number; signal: AbortSignal },

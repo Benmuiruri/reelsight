@@ -66,14 +66,28 @@ pnpm install
 pnpm build
 ```
 
-**Watch a video.** This makes the overview sheets and prints the video's key and the sheet files:
+**Watch a video.** This writes down the speech, makes the overview sheets, and prints the video's key,
+the index file and the sheet files:
 
 ```sh
-node dist/cli/bin.js watch talk.mp4 --no-speech
+node dist/cli/bin.js watch talk.mp4
 ```
 
-Speech is not supported yet, so a video with sound needs `--no-speech` for now. A video with no sound works
-without it. Web addresses are not supported yet either; download the video and pass the file.
+The index file is a short text file with one line per small picture: its time, where it is on the sheets,
+and the words spoken around it. The full transcript, with a time for every word, is in the JSON output.
+
+The first run downloads the speech model (1.6 GB, once). Asking about the same video again reuses the
+stored transcript and sheets. A file with sound and no picture, such as an mp3, gets a transcript only.
+Web addresses are not supported yet; download the video and pass the file.
+
+Options for `watch`:
+
+- `--no-speech`: make the sheets only, and skip the speech. Run `watch` again without it to add the speech later.
+- `--audio-only`: write down the speech only, and skip the sheets.
+- `--model small`: use the smaller, faster speech model (490 MB) in place of `large-v3-turbo`.
+- `--language sw`: say which language is spoken, as a two-letter code. Without it the language is detected.
+- `--prompt "Nairobi, Kiswahili"`: rare names and words that the speech model should expect.
+- `--fresh`: redo the video from the start. Needed to transcribe again with another model, language or prompt.
 
 **Get full-size frames.** Pass the key that `watch` printed, or the video file itself, and the times you want:
 
@@ -84,6 +98,8 @@ node dist/cli/bin.js frames 6c18aeaa5d78ed04 --at 1:00-2:00/8
 
 `--at` takes single times (`90`, `1:30`, `1:02:05.5`), a range (`1:00-2:00`, which gives 4 frames) or a range
 with a count (`1:00-2:00/8`, 1 to 40 frames). Separate several with commas.
+
+A file with no picture has no frames to get.
 
 Add `--json` to either command to get the result as JSON. The command exits with 2 when the input is wrong
 and 1 for any other error.

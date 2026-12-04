@@ -1,19 +1,40 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { fakeTranscriber } from "../src/adapters/fake-transcriber.js";
+import {
+  grabFrames,
+  probe,
+  tileSheets,
+  toWav,
+} from "../src/adapters/ffmpeg.js";
+import { parseSource } from "../src/adapters/source.js";
+import { openStore } from "../src/adapters/store.js";
 import { main } from "../src/cli/main.js";
+import { createReelsight } from "../src/core/reelsight.js";
 import { makeFixture } from "./fixtures.js";
 
-async function runCli(argv: string[]) {
+const newCache = () => mkdtemp(join(tmpdir(), "reelsight-"));
+
+async function runCli(
+  argv: string[],
+  make?: Parameters<typeof main>[2],
+  signal = new AbortController().signal,
+) {
   const out: string[] = [];
   const err: string[] = [];
-  const env = { REELSIGHT_CACHE: await mkdtemp(join(tmpdir(), "reelsight-")) };
-  const code = await main(argv, {
-    env,
-    stdout: (text) => out.push(text),
-    stderr: (text) => err.push(text),
-  });
+  const env = { REELSIGHT_CACHE: await newCache() };
+  const code = await main(
+    argv,
+    {
+      env,
+      signal,
+      stdout: (text) => out.push(text),
+      stderr: (text) => err.push(text),
+    },
+    make,
+  );
   return { code, stdout: out.join(""), stderr: err.join("") };
 }
 
@@ -29,6 +50,43 @@ describe("reelsight CLI", () => {
     const missing = await runCli(["frames", "0123456789abcdef", "--at", "1"]);
     expect(missing.code).toBe(1);
     expect(missing.stderr).toContain("not been watched");
+  });
+
+  it("passes every speech option of watch on, and prints where the index file is", async () => {
+    const transcriber = fakeTranscriber();
+    const reelsight = createReelsight({
+      ffmpeg: { probe, grabFrames, tileSheets, toWav },
+      store: openStore(await newCache()),
+      parseSource,
+      transcriber,
+    });
+    const video = await makeFixture("red-square.mp4");
+    const speech = ["--model", "small", "--language", "sw", "--prompt", "Hi"];
+    const first = await runCli(
+      ["watch", video, "--audio-only", "--json", ...speech],
+      () => reelsight,
+    );
+    expect(first.code).toBe(0);
+    expect(JSON.parse(first.stdout)).toMatchObject({ kind: "audio" });
+    expect(transcriber.calls).toMatchObject([
+      { model: "small", language: "sw", prompt: "Hi" },
+    ]);
+
+    const again = await runCli(["watch", video, "--fresh"], () => reelsight);
+    expect(transcriber.calls).toHaveLength(2);
+    const index = /^index: (.+)$/m.exec(again.stdout)?.[1] ?? "";
+    expect(await readFile(index, "utf8")).toContain("Hello");
+  });
+
+  it("exits 1 with a message when stopped by Ctrl-C, instead of crashing", async () => {
+    const video = await makeFixture("silent.mp4");
+    const stopped = await runCli(
+      ["watch", video],
+      undefined,
+      AbortSignal.abort(),
+    );
+    expect(stopped.code).toBe(1);
+    expect(stopped.stderr).toBe("Stopped.\n");
   });
 
   it("prints the manifest as JSON with --json", async () => {

@@ -9,6 +9,7 @@ import { ensureModel } from "../src/adapters/models.js";
 
 const body = "pretend model bytes";
 const sha256 = createHash("sha256").update(body).digest("hex");
+const size = "19 bytes";
 let requests = 0;
 const server = createServer((request, response) => {
   requests++;
@@ -33,7 +34,7 @@ const options = async () => ({
 describe("ensureModel", () => {
   it("refuses a download whose checksum does not match, and leaves nothing behind", async () => {
     const opts = await options();
-    const wrong = { tiny: { url, sha256: "0".repeat(64) } };
+    const wrong = { tiny: { url, sha256: "0".repeat(64), size } };
     await expect(ensureModel("tiny", opts, wrong)).rejects.toMatchObject({
       code: "MODEL_CHECKSUM",
     });
@@ -42,7 +43,7 @@ describe("ensureModel", () => {
 
   it("downloads once, then returns the same file without contacting the server", async () => {
     const opts = await options();
-    const right = { tiny: { url, sha256 } };
+    const right = { tiny: { url, sha256, size } };
     const first = await ensureModel("tiny", opts, right);
     expect(await readFile(first, "utf8")).toBe(body);
     const before = requests;
@@ -50,10 +51,22 @@ describe("ensureModel", () => {
     expect(requests).toBe(before);
   });
 
+  it("says so before a download starts, and stays quiet when the file is already there", async () => {
+    const downloads: string[] = [];
+    const opts = {
+      ...(await options()),
+      onDownload: (name: string) => downloads.push(name),
+    };
+    const right = { tiny: { url, sha256, size } };
+    await ensureModel("tiny", opts, right);
+    await ensureModel("tiny", opts, right);
+    expect(downloads).toEqual(["tiny"]);
+  });
+
   it("names the model when the connection drops partway, and leaves nothing behind", async () => {
     const opts = await options();
     const dropping = {
-      tiny: { url: url.replace("model.bin", "drop"), sha256 },
+      tiny: { url: url.replace("model.bin", "drop"), sha256, size },
     };
     await expect(ensureModel("tiny", opts, dropping)).rejects.toMatchObject({
       code: "PROCESS_FAILED",

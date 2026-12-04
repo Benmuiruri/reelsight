@@ -1,18 +1,41 @@
-import type { grabFrames, probe, tileSheets } from "../adapters/ffmpeg.js";
+import type {
+  grabFrames,
+  probe,
+  tileSheets,
+  toWav,
+} from "../adapters/ffmpeg.js";
 import type { parseSource } from "../adapters/source.js";
 import type { openStore } from "../adapters/store.js";
+import type {
+  TranscribeOptions,
+  Transcriber,
+} from "../adapters/whisper-cpp.js";
 import { ReelsightError } from "../domain/errors.js";
 import { planFrames } from "../domain/frames.js";
-import { manifestSchema, type Manifest } from "../domain/manifest.js";
+import {
+  manifestSchema,
+  type Manifest,
+  type VideoManifest,
+} from "../domain/manifest.js";
 import { layoutSheets, planOverview } from "../domain/overview.js";
 import { formatTime, type Seconds } from "../domain/time.js";
+import {
+  checkEndsEarly,
+  collapseRepetitions,
+  DEFAULT_MODEL,
+  speechAround,
+  SPEECH_MODELS,
+  type Segment,
+} from "../domain/transcript.js";
 
 export interface Deps {
   ffmpeg: {
     probe: typeof probe;
     grabFrames: typeof grabFrames;
     tileSheets: typeof tileSheets;
+    toWav: typeof toWav;
   };
+  transcriber: Transcriber;
   store: ReturnType<typeof openStore>;
   parseSource: typeof parseSource;
 }
@@ -20,12 +43,21 @@ export interface Deps {
 export interface WatchOptions {
   noSpeech: boolean;
   audioOnly?: boolean;
+  fresh?: boolean;
+  model?: string | undefined;
+  language?: string | undefined;
+  prompt?: string | undefined;
   signal?: AbortSignal;
 }
 
 const FILE_KEY = /^[0-9a-f]{16}$/;
 
-export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
+export function createReelsight({
+  ffmpeg,
+  store,
+  parseSource,
+  transcriber,
+}: Deps) {
   const readManifest = async (key: string): Promise<Manifest | null> => {
     const text = await store.read(key, "manifest.json");
     if (text === null) return null;
@@ -85,7 +117,7 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
     key: string,
     pictureSeconds: Seconds,
     signal: AbortSignal,
-  ): Promise<Manifest["overview"]> => {
+  ): Promise<VideoManifest["overview"]> => {
     const times = planOverview(pictureSeconds);
     const grabbed = await ffmpeg.grabFrames(path, times, {
       height: 180,
@@ -112,12 +144,44 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
     };
   };
 
+  const transcribe = async (
+    path: string,
+    key: string,
+    options: TranscribeOptions,
+  ): Promise<Manifest["transcript"]> => {
+    const { audioSeconds, signal } = options;
+    try {
+      const wav = await ffmpeg.toWav(
+        path,
+        await store.makeFolder(key, "audio", { empty: true }),
+        { audioSeconds, signal },
+      );
+      const { segments, warnings } = collapseRepetitions(
+        await transcriber.transcribe(wav, options),
+      );
+      const endsEarly = checkEndsEarly(segments, audioSeconds);
+      return {
+        status: "done",
+        segments,
+        warnings: endsEarly ? [...warnings, endsEarly] : warnings,
+      };
+    } finally {
+      await store.remove(key, "audio");
+    }
+  };
+
   return {
+    indexFile: (key: string) => `${store.folder(key)}/index.txt`,
+
     async watch(
       input: string,
       {
         noSpeech,
         audioOnly = false,
+        fresh = false,
+        model = DEFAULT_MODEL,
+        language,
+        prompt,
         signal = new AbortController().signal,
       }: WatchOptions,
     ): Promise<Manifest> {
@@ -127,48 +191,64 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
           "--audio-only with --no-speech would produce nothing.",
         );
       }
+      if (!SPEECH_MODELS.includes(model)) {
+        throw new ReelsightError(
+          "BAD_INPUT",
+          `Unknown model "${model}". Choose one of: ${SPEECH_MODELS.join(", ")}.`,
+        );
+      }
       const source = await fileOf(input);
       const key = await store.fileKey(source.path);
       await store.prune(Date.now());
       const release = await store.lock(key, signal);
       try {
-        const cached = await readManifest(key);
-        const lengths = cached ?? (await ffmpeg.probe(source.path, signal));
-        const pictureSeconds = checkRun(input, lengths, {
+        const cached = fresh ? null : await readManifest(key);
+        const lengths =
+          cached?.kind === "video"
+            ? cached
+            : await ffmpeg.probe(source.path, signal);
+        checkRun(input, lengths, { noSpeech, audioOnly });
+        const { audioSeconds, pictureSeconds } = lengths;
+        const stored = cached?.transcript;
+        const transcript = await transcriptFor(
+          stored,
+          audioSeconds,
           noSpeech,
-          audioOnly,
-        });
-        if (cached) {
-          const current = { ...cached, source };
-          if (cached.source.path !== source.path) {
-            await store.write(key, "manifest.json", JSON.stringify(current));
-          }
-          await store.touch(key);
-          return current;
-        }
-        const { audioSeconds } = lengths;
-        const overview = await makeOverview(
-          source.path,
-          key,
-          pictureSeconds,
-          signal,
+          (seconds) =>
+            transcribe(source.path, key, {
+              audioSeconds: seconds,
+              signal,
+              model,
+              language,
+              prompt,
+            }),
         );
-        const manifest: Manifest = {
-          schemaVersion: 1,
+        const storedOverview =
+          cached?.kind === "video" ? cached.overview : undefined;
+        const overview =
+          storedOverview ??
+          (pictureSeconds !== null && !audioOnly
+            ? await makeOverview(source.path, key, pictureSeconds, signal)
+            : undefined);
+        const shared = {
+          schemaVersion: 1 as const,
           id: key,
-          kind: "video",
           source,
           audioSeconds,
-          pictureSeconds,
-          transcript: {
-            status: "none",
-            reason: audioSeconds === null ? "noAudio" : "skipped",
-          },
-          overview,
-          createdAt: new Date().toISOString(),
+          transcript,
+          createdAt: cached?.createdAt ?? new Date().toISOString(),
         };
-        await store.write(key, "index.txt", indexText(manifest));
-        await store.write(key, "manifest.json", JSON.stringify(manifest));
+        const manifest: Manifest =
+          overview && pictureSeconds !== null
+            ? { ...shared, kind: "video", pictureSeconds, overview }
+            : { ...shared, kind: "audio" };
+        const grew = transcript !== stored || overview !== storedOverview;
+        if (grew) {
+          await store.write(key, "index.txt", indexText(manifest));
+        }
+        if (grew || cached?.source.path !== source.path) {
+          await store.write(key, "manifest.json", JSON.stringify(manifest));
+        }
         await store.touch(key);
         return manifest;
       } finally {
@@ -182,6 +262,12 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
       { signal = new AbortController().signal }: { signal?: AbortSignal } = {},
     ): Promise<{ at: Seconds; path: string }[]> {
       const { key, manifest, path } = await findVideo(ref);
+      if (manifest.kind !== "video") {
+        throw new ReelsightError(
+          "BAD_INPUT",
+          `${ref} has sound only, so there are no frames to get.`,
+        );
+      }
       return ffmpeg.grabFrames(
         path,
         planFrames(spec, manifest.pictureSeconds),
@@ -196,6 +282,23 @@ export function createReelsight({ ffmpeg, store, parseSource }: Deps) {
   };
 }
 
+type Transcript = Manifest["transcript"];
+
+/** Returns `stored` itself when it can be reused: `watch` rewrites its files only when it gets another object. */
+async function transcriptFor(
+  stored: Transcript | undefined,
+  audioSeconds: Seconds | null,
+  noSpeech: boolean,
+  transcribe: (audioSeconds: Seconds) => Promise<Transcript>,
+): Promise<Transcript> {
+  if (stored?.status === "done") return stored;
+  if (audioSeconds === null) {
+    return stored ?? { status: "none", reason: "noAudio" };
+  }
+  if (noSpeech) return stored ?? { status: "none", reason: "skipped" };
+  return transcribe(audioSeconds);
+}
+
 function checkRun(
   input: string,
   {
@@ -203,36 +306,50 @@ function checkRun(
     pictureSeconds,
   }: { audioSeconds: Seconds | null; pictureSeconds: Seconds | null },
   { noSpeech, audioOnly }: { noSpeech: boolean; audioOnly: boolean },
-): Seconds {
+): void {
   const refuse = (why: string) =>
     new ReelsightError("BAD_INPUT", `${input} ${why}`);
   if (pictureSeconds === null && audioSeconds === null) {
     throw refuse("has no picture and no sound.");
   }
-  if (audioSeconds !== null && !noSpeech) {
-    const advice =
-      pictureSeconds !== null && !audioOnly ? " Pass --no-speech for now." : "";
-    throw refuse(`has sound, and speech arrives in a later version.${advice}`);
-  }
-  if (pictureSeconds === null) {
+  if (pictureSeconds === null && noSpeech) {
     throw refuse("has no picture, so --no-speech would produce nothing.");
   }
-  if (audioOnly) {
+  if (audioSeconds === null && audioOnly) {
     throw refuse("has no sound, so --audio-only would produce nothing.");
   }
-  return pictureSeconds;
 }
 
 function indexText(manifest: Manifest): string {
-  return manifest.overview.sheets
-    .flatMap((sheet, i) =>
-      sheet.tiles.map(
-        (tile) =>
-          `${formatTime(tile.at)}  sheet ${String(i + 1)}, tile ${String(tile.position)}`,
-      ),
-    )
-    .join("\n")
-    .concat("\n");
+  const segments =
+    manifest.transcript.status === "done" ? manifest.transcript.segments : [];
+  const lines =
+    manifest.kind === "video"
+      ? pictureLines(manifest, segments)
+      : segments.map((s) => `${formatTime(s.start)}  ${s.text}`);
+  return lines.join("\n").concat("\n");
+}
+
+function pictureLines(
+  { overview, pictureSeconds }: VideoManifest,
+  segments: Segment[],
+): string[] {
+  const pictures =
+    overview.sheets.flatMap((sheet) => sheet.tiles).length +
+    overview.leftOut.length;
+  const halfGap = pictureSeconds / pictures / 2;
+  return overview.sheets.flatMap((sheet, i) =>
+    sheet.tiles.map((tile) =>
+      [
+        formatTime(tile.at),
+        `sheet ${String(i + 1)}, tile ${String(tile.position)}`,
+        speechAround(segments, tile.at, halfGap),
+      ]
+        .filter(Boolean)
+        .join("  "),
+    ),
+  );
 }
 
 export { ReelsightError } from "../domain/errors.js";
+export type { TranscriptWarning } from "../domain/transcript.js";
