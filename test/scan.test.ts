@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sceneEnds } from "../src/domain/scan.js";
+import { planScan, sceneEnds } from "../src/domain/scan.js";
 import type { Seconds } from "../src/domain/time.js";
 
 const picture = (pixel: (row: number, column: number) => number) =>
@@ -37,5 +37,23 @@ describe("sceneEnds", () => {
       { gray: almostBrighterToTheRight, frames: 3 }, // repeat of the first scene
     ]);
     expect(sceneEnds(frames)).toEqual([1.5, 5]);
+  });
+});
+
+describe("planScan", () => {
+  it("C11: keeps every scene end, leaves no gap over 10 s, and fills the last sheet to 16", () => {
+    const s = (n: number) => n as Seconds;
+    const tiles = planScan({ start: s(100), end: s(260) }, [
+      s(99.8),
+      s(105),
+      s(108),
+      s(260),
+    ]);
+    expect(tiles).toHaveLength(32);
+    expect(tiles).toEqual(expect.arrayContaining([105, 108]));
+    const edges = [100, ...tiles, 260];
+    const gaps = edges.slice(1).map((t, i) => t - (edges[i] ?? 0));
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(10);
+    expect(Math.min(...gaps)).toBeGreaterThan(0);
   });
 });
