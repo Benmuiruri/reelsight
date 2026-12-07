@@ -5,7 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { grabFrames, probe, tileSheets } from "../src/adapters/ffmpeg.js";
+import {
+  grabFrames,
+  probe,
+  scanFrames,
+  tileSheets,
+} from "../src/adapters/ffmpeg.js";
 import type { Seconds } from "../src/domain/time.js";
 import { makeFixture } from "./fixtures.js";
 
@@ -109,5 +114,23 @@ describe("tileSheets", () => {
     expect(red).toBeGreaterThan(150);
     expect(green).toBeLessThan(80);
     expect(blue).toBeLessThan(80);
+  });
+});
+
+describe("scanFrames", () => {
+  it("C12: gives a small gray picture every 0.5 s from the grid mark before the start, with each cut on its own time", async () => {
+    const s = (n: number) => n as Seconds;
+    const frames = await scanFrames(
+      await makeFixture("scenes.mp4"),
+      { start: s(2.2), end: s(7) },
+      { dir: await newDir(), signal },
+    );
+    expect(frames.map((f) => f.at)).toEqual([
+      2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5,
+    ]);
+    expect(frames.filter((f) => f.score > 0.3).map((f) => f.at)).toEqual([
+      3, 6,
+    ]);
+    expect(frames.every((f) => f.gray.length === 72)).toBe(true);
   });
 });

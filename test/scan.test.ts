@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planScan, sceneEnds } from "../src/domain/scan.js";
+import { parseRanges, planScan, sceneEnds } from "../src/domain/scan.js";
 import type { Seconds } from "../src/domain/time.js";
 
 const picture = (pixel: (row: number, column: number) => number) =>
@@ -55,5 +55,28 @@ describe("planScan", () => {
     const gaps = edges.slice(1).map((t, i) => t - (edges[i] ?? 0));
     expect(Math.max(...gaps)).toBeLessThanOrEqual(10);
     expect(Math.min(...gaps)).toBeGreaterThan(0);
+  });
+});
+
+describe("parseRanges", () => {
+  const length = 3600 as Seconds;
+
+  it("reads all, and ranges in the time syntax frames uses", () => {
+    expect(parseRanges("all", length)).toEqual([{ start: 0, end: 3600 }]);
+    expect(parseRanges("50:00-60:00,1:30-2:00.5", length)).toEqual([
+      { start: 3000, end: 3600 },
+      { start: 90, end: 120.5 },
+    ]);
+  });
+
+  it.each([
+    ["50:00-61:00", "PAST_END"],
+    ["2:00-1:00", "BAD_TIME"],
+    ["1:00", "BAD_TIME"],
+    ["1:00-2:00/8", "BAD_TIME"],
+  ])("refuses %s with %s", (text, code) => {
+    expect(() => parseRanges(text, length)).toThrow(
+      expect.objectContaining({ code }) as Error,
+    );
   });
 });

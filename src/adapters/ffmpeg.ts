@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ReelsightError } from "../domain/errors.js";
+import type { ScanFrame } from "../domain/scan.js";
 import { parseTime, roundToTenth, type Seconds } from "../domain/time.js";
 import { run } from "./process.js";
 
@@ -130,6 +132,47 @@ export async function grabFrames(
   return grabbed.filter((frame) => frame !== null);
 }
 
+const SCAN_STEP = 0.5;
+const SCAN_PICTURE_BYTES = 9 * 8;
+
+/** A 9x8 gray picture and a scene score every 0.5 s, from the 0.5 s mark at or before `start`, so overlapping ranges read the same frames. */
+export async function scanFrames(
+  path: string,
+  range: { start: Seconds; end: Seconds },
+  { dir, signal }: { dir: string; signal: AbortSignal },
+): Promise<ScanFrame[]> {
+  const start = Math.floor(range.start / SCAN_STEP) * SCAN_STEP;
+  const length = range.end - start;
+  // Scores go to a file named relative to dir, because a full path would need filter escaping.
+  const filters = [
+    `fps=${String(1 / SCAN_STEP)}`,
+    "scale=64:-2",
+    "select='gte(scene\\,0)'",
+    "metadata=print:key=lavfi.scene_score:file=scores.txt",
+    "scale=9:8",
+    "format=gray",
+  ];
+  await ffmpeg(
+    [
+      ["-ss", String(start), "-t", String(length), "-i", path],
+      ["-vf", filters.join(","), "-f", "rawvideo", "gray.raw"],
+    ].flat(),
+    { timeout: Math.max(60, length) * 1000, signal, cwd: dir },
+  );
+  const gray = await readFile(join(dir, "gray.raw"));
+  const scores = await readFile(join(dir, "scores.txt"), "utf8");
+  const frames = [
+    ...scores.matchAll(/pts_time:([\d.]+)\s+lavfi\.scene_score=([\d.]+)/g),
+  ];
+  return frames
+    .map(([, time, score], i) => ({
+      at: (start + Number(time)) as Seconds,
+      score: Number(score),
+      gray: gray.subarray(i * SCAN_PICTURE_BYTES, (i + 1) * SCAN_PICTURE_BYTES),
+    }))
+    .filter((frame) => frame.gray.length === SCAN_PICTURE_BYTES);
+}
+
 /** Writes the first sound track as the 16 kHz mono wav whisper reads, and returns its path. */
 export async function toWav(
   path: string,
@@ -149,7 +192,7 @@ export async function toWav(
 
 async function ffmpeg(
   args: string[],
-  options: { timeout: number; signal: AbortSignal },
+  options: { timeout: number; signal: AbortSignal; cwd?: string },
 ): Promise<void> {
   await run("ffmpeg", ["-v", "error", "-y", ...args], options);
 }

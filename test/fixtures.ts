@@ -40,6 +40,14 @@ const recipes = {
     ["-metadata:s:v:0", "DURATION-eng=00:00:05.000000000"],
     ["-metadata:s:a:0", "DURATION-eng=00:00:02.000000000"],
   ].flat(),
+  // Three 3 s scenes with cuts at 3 s and 6 s.
+  "scenes.mp4": [
+    ["-f", "lavfi", "-i", "testsrc2=s=160x90:r=10:d=3"],
+    ["-f", "lavfi", "-i", "smptebars=s=160x90:r=10:d=3"],
+    ["-f", "lavfi", "-i", "rgbtestsrc=s=160x90:r=10:d=3"],
+    ["-filter_complex", "[0][1][2]concat=n=3:v=1:a=0"],
+    ["-c:v", "libx264", "-pix_fmt", "yuv420p"],
+  ].flat(),
   "silent.mp4": [
     ["-f", "lavfi", "-i", "color=red:s=64x36:r=10:d=3"],
     ["-c:v", "libx264", "-pix_fmt", "yuv420p"],

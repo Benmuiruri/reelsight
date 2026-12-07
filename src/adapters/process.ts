@@ -7,10 +7,14 @@ const exec = promisify(execFile);
 export async function run(
   cmd: string,
   args: string[],
-  { timeout, signal }: { timeout: number; signal: AbortSignal },
+  {
+    timeout,
+    signal,
+    cwd,
+  }: { timeout: number; signal: AbortSignal; cwd?: string },
 ): Promise<{ stdout: string; stderr: string }> {
   try {
-    return await exec(cmd, args, { timeout, signal });
+    return await exec(cmd, args, { timeout, signal, cwd });
   } catch (error) {
     if (signal.aborted) throw error;
     const failure = error as {

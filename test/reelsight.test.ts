@@ -11,6 +11,7 @@ import {
 import {
   grabFrames,
   probe,
+  scanFrames,
   tileSheets,
   toWav,
 } from "../src/adapters/ffmpeg.js";
@@ -24,7 +25,7 @@ const newDir = () => mkdtemp(join(tmpdir(), "reelsight-test-"));
 
 async function realDeps(): Promise<Deps> {
   return {
-    ffmpeg: { probe, grabFrames, tileSheets, toWav },
+    ffmpeg: { probe, grabFrames, scanFrames, tileSheets, toWav },
     store: openStore(await newDir()),
     parseSource,
     transcriber: fakeTranscriber(),
@@ -179,6 +180,7 @@ describe("watch", () => {
       ffmpeg: {
         probe: record("probe"),
         grabFrames: record("grabFrames"),
+        scanFrames: record("scanFrames"),
         tileSheets: record("tileSheets"),
         toWav: record("toWav"),
       },
@@ -280,5 +282,39 @@ describe("frames", () => {
     await expect(reelsight.frames("../..", "1")).rejects.toMatchObject({
       code: "BAD_INPUT",
     });
+  });
+});
+
+describe("scan", () => {
+  const tileTimes = (sheets: { tiles: { at: number }[] }[]) =>
+    sheets.flatMap((sheet) => sheet.tiles.map((tile) => tile.at));
+
+  it("C12: two overlapping ranges agree on the scene ends they share", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const video = await makeFixture("scenes.mp4");
+    await reelsight.watch(video, { noSpeech: true });
+    const whole = tileTimes(await reelsight.scan(video, "0-9"));
+    const later = tileTimes(await reelsight.scan(video, "1.2-9"));
+    expect(whole).toEqual(expect.arrayContaining([2.5, 5.5, 8.5]));
+    expect(later).toEqual(expect.arrayContaining([2.5, 5.5, 8.5]));
+  });
+
+  it("says NOT_FOUND for a video that has not been watched yet", async () => {
+    const reelsight = createReelsight(await realDeps());
+    await expect(
+      reelsight.scan(await makeFixture("scenes.mp4"), "all"),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("accepts the cache key or the original source, and gives each range its own full sheets", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const video = await makeFixture("scenes.mp4");
+    const manifest = await reelsight.watch(video, { noSpeech: true });
+    const byKey = await reelsight.scan(manifest.id, "0-9,3-6");
+    expect(byKey.map((sheet) => sheet.tiles.length)).toEqual([16, 16]);
+    for (const sheet of byKey) expect(existsSync(sheet.path)).toBe(true);
+    expect(tileTimes(await reelsight.scan(video, "0-9,3-6"))).toEqual(
+      tileTimes(byKey),
+    );
   });
 });

@@ -1,6 +1,10 @@
 import { parseArgs } from "node:util";
 import { compose } from "../compose.js";
-import { ReelsightError, type TranscriptWarning } from "../core/reelsight.js";
+import {
+  formatTime,
+  ReelsightError,
+  type TranscriptWarning,
+} from "../core/reelsight.js";
 
 export interface Io {
   env: NodeJS.ProcessEnv;
@@ -14,6 +18,7 @@ const USAGE = `Usage:
   reelsight watch <file> [--no-speech] [--audio-only] [--fresh] [--json]
                   [--model large-v3-turbo|small] [--language <code>] [--prompt <rare words>]
   reelsight frames <key or file> --at <times> [--json]
+  reelsight scan <key or file> --ranges <ranges or all> [--json]
 `;
 
 const BAD_INPUT_CODES = new Set(["BAD_INPUT", "BAD_TIME", "PAST_END"]);
@@ -86,6 +91,33 @@ export async function main(
         values.json
           ? toJson(frames)
           : frames.map((f) => `${String(f.at)} s  ${f.path}\n`).join(""),
+      );
+      return 0;
+    }
+    if (command === "scan") {
+      const { values, positionals } = parseArgs({
+        args,
+        allowPositionals: true,
+        options: {
+          ranges: { type: "string" },
+          json: { type: "boolean", default: false },
+        },
+      });
+      if (values.ranges === undefined) {
+        throw usage("scan needs --ranges <ranges or all>.");
+      }
+      const sheets = await reelsight.scan(onlyOne(positionals), values.ranges, {
+        signal,
+      });
+      stdout(
+        values.json
+          ? toJson(sheets)
+          : sheets
+              .map(
+                (sheet) =>
+                  `${sheet.path}\n  ${sheet.tiles.map((t) => formatTime(t.at)).join(" ")}\n`,
+              )
+              .join(""),
       );
       return 0;
     }

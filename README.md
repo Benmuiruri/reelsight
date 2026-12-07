@@ -101,7 +101,19 @@ with a count (`1:00-2:00/8`, 1 to 40 frames). Separate several with commas.
 
 A file with no picture has no frames to get.
 
-Add `--json` to either command to get the result as JSON. The command exits with 2 when the input is wrong
+**Scan a stretch of the video.** This makes sheets of small pictures, one at the end of each scene, with
+more added so no two pictures are over 10 seconds apart. Each sheet holds 16 pictures:
+
+```sh
+node dist/cli/bin.js scan talk.mp4 --ranges 50:00-60:00
+node dist/cli/bin.js scan 6c18aeaa5d78ed04 --ranges all
+```
+
+`--ranges` takes one or more ranges separated by commas, or `all` for the whole video. Each range gets its
+own sheets. The command prints each sheet file, with the times of its pictures in order underneath.
+Watch the video first.
+
+Add `--json` to any command to get the result as JSON. The command exits with 2 when the input is wrong
 and 1 for any other error.
 
 ## Cache
