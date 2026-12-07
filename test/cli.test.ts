@@ -6,6 +6,7 @@ import { fakeTranscriber } from "../src/adapters/fake-transcriber.js";
 import {
   grabFrames,
   probe,
+  scanFrames,
   tileSheets,
   toWav,
 } from "../src/adapters/ffmpeg.js";
@@ -55,7 +56,7 @@ describe("reelsight CLI", () => {
   it("passes every speech option of watch on, and prints where the index file is", async () => {
     const transcriber = fakeTranscriber();
     const reelsight = createReelsight({
-      ffmpeg: { probe, grabFrames, tileSheets, toWav },
+      ffmpeg: { probe, grabFrames, scanFrames, tileSheets, toWav },
       store: openStore(await newCache()),
       parseSource,
       transcriber,
@@ -76,6 +77,37 @@ describe("reelsight CLI", () => {
     expect(transcriber.calls).toHaveLength(2);
     const index = /^index: (.+)$/m.exec(again.stdout)?.[1] ?? "";
     expect(await readFile(index, "utf8")).toContain("Hello");
+  });
+
+  it("scans the ranges given, printing each sheet with its tile times, and exits 2 without --ranges", async () => {
+    const reelsight = createReelsight({
+      ffmpeg: { probe, grabFrames, scanFrames, tileSheets, toWav },
+      store: openStore(await newCache()),
+      parseSource,
+      transcriber: fakeTranscriber(),
+    });
+    const video = await makeFixture("scenes.mp4");
+    await runCli(["watch", video, "--no-speech"], () => reelsight);
+
+    const scan = await runCli(
+      ["scan", video, "--ranges", "0-9"],
+      () => reelsight,
+    );
+    expect(scan.code).toBe(0);
+    const [path = "", times = ""] = scan.stdout.split("\n");
+    expect(await readFile(path)).not.toHaveLength(0);
+    expect(times.trim().split(/ +/)).toHaveLength(16);
+    expect(times).toContain("00:02.5");
+
+    const json = await runCli(
+      ["scan", video, "--ranges", "0-9", "--json"],
+      () => reelsight,
+    );
+    expect(JSON.parse(json.stdout)).toMatchObject([{ path }]);
+
+    const noRanges = await runCli(["scan", video], () => reelsight);
+    expect(noRanges.code).toBe(2);
+    expect(noRanges.stderr).toContain("--ranges");
   });
 
   it("exits 1 with a message when stopped by Ctrl-C, instead of crashing", async () => {

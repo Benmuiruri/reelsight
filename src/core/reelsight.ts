@@ -1,6 +1,7 @@
 import type {
   grabFrames,
   probe,
+  scanFrames,
   tileSheets,
   toWav,
 } from "../adapters/ffmpeg.js";
@@ -18,6 +19,7 @@ import {
   type VideoManifest,
 } from "../domain/manifest.js";
 import { layoutSheets, planOverview } from "../domain/overview.js";
+import { parseRanges, planScan, sceneEnds } from "../domain/scan.js";
 import { formatTime, type Seconds } from "../domain/time.js";
 import {
   checkEndsEarly,
@@ -32,6 +34,7 @@ export interface Deps {
   ffmpeg: {
     probe: typeof probe;
     grabFrames: typeof grabFrames;
+    scanFrames: typeof scanFrames;
     tileSheets: typeof tileSheets;
     toWav: typeof toWav;
   };
@@ -112,17 +115,39 @@ export function createReelsight({
     if (current !== key) throw changed;
   };
 
-  const makeOverview = async (
+  /** A video watched with --audio-only is stored without its picture length. */
+  const pictureLengthOf = async (
+    ref: string,
+    manifest: Manifest,
+    path: string,
+    signal: AbortSignal,
+  ): Promise<Seconds> => {
+    const pictureSeconds =
+      manifest.kind === "video"
+        ? manifest.pictureSeconds
+        : (await ffmpeg.probe(path, signal)).pictureSeconds;
+    if (pictureSeconds === null) {
+      throw new ReelsightError(
+        "BAD_INPUT",
+        `${ref} has sound only, so there are no pictures to get.`,
+      );
+    }
+    return pictureSeconds;
+  };
+
+  /** Grabs 180 px tiles at `times` into `<folder>tiles` and joins them into 4x4 sheets in `<folder>sheets`. */
+  const makeSheets = async (
     path: string,
     key: string,
+    folder: string,
+    times: Seconds[],
     pictureSeconds: Seconds,
     signal: AbortSignal,
   ): Promise<VideoManifest["overview"]> => {
-    const times = planOverview(pictureSeconds);
     const grabbed = await ffmpeg.grabFrames(path, times, {
       height: 180,
       pictureSeconds,
-      dir: await store.makeFolder(key, "tiles", { empty: true }),
+      dir: await store.makeFolder(key, `${folder}tiles`, { empty: true }),
       signal,
     });
     const { sheets, leftOut } = layoutSheets(
@@ -132,7 +157,7 @@ export function createReelsight({
     const pictureAt = new Map(grabbed.map((f) => [f.at, f.path]));
     const sheetPaths = await ffmpeg.tileSheets(
       sheets.map((tiles) => tiles.map((t) => pictureAt.get(t.at) as string)),
-      await store.makeFolder(key, "sheets", { empty: true }),
+      await store.makeFolder(key, `${folder}sheets`, { empty: true }),
       signal,
     );
     return {
@@ -230,7 +255,14 @@ export function createReelsight({
         const overview =
           storedOverview ??
           (pictureSeconds !== null && !audioOnly
-            ? await makeOverview(source.path, key, pictureSeconds, signal)
+            ? await makeSheets(
+                source.path,
+                key,
+                "",
+                planOverview(pictureSeconds),
+                pictureSeconds,
+                signal,
+              )
             : undefined);
         const shared = {
           schemaVersion: 1 as const,
@@ -264,23 +296,42 @@ export function createReelsight({
       { signal = new AbortController().signal }: { signal?: AbortSignal } = {},
     ): Promise<{ at: Seconds; path: string }[]> {
       const { key, manifest, path } = await findVideo(ref);
-      // A video watched with --audio-only is stored without its picture length.
-      const pictureSeconds =
-        manifest.kind === "video"
-          ? manifest.pictureSeconds
-          : (await ffmpeg.probe(path, signal)).pictureSeconds;
-      if (pictureSeconds === null) {
-        throw new ReelsightError(
-          "BAD_INPUT",
-          `${ref} has sound only, so there are no frames to get.`,
-        );
-      }
+      const pictureSeconds = await pictureLengthOf(ref, manifest, path, signal);
       return ffmpeg.grabFrames(path, planFrames(spec, pictureSeconds), {
         height: 720,
         pictureSeconds,
         dir: await store.makeFolder(key, "frames", { empty: false }),
         signal,
       });
+    },
+
+    /** Sheets of tiles at each scene end in each range, topped up so no gap is over 10 s; each range fills its own sheets. */
+    async scan(
+      ref: string,
+      ranges: string,
+      { signal = new AbortController().signal }: { signal?: AbortSignal } = {},
+    ): Promise<VideoManifest["overview"]["sheets"]> {
+      const { key, manifest, path } = await findVideo(ref);
+      const pictureSeconds = await pictureLengthOf(ref, manifest, path, signal);
+      const sheets = [];
+      for (const range of parseRanges(ranges, pictureSeconds)) {
+        const folder = `scan/${String(range.start)}-${String(range.end)}/`;
+        const frames = await ffmpeg.scanFrames(path, range, {
+          dir: await store.makeFolder(key, `${folder}frames`, { empty: true }),
+          signal,
+        });
+        const times = planScan(range, sceneEnds(frames));
+        const made = await makeSheets(
+          path,
+          key,
+          folder,
+          times,
+          pictureSeconds,
+          signal,
+        );
+        sheets.push(...made.sheets);
+      }
+      return sheets;
     },
   };
 }
@@ -355,4 +406,5 @@ function pictureLines(
 }
 
 export { ReelsightError } from "../domain/errors.js";
+export { formatTime } from "../domain/time.js";
 export type { TranscriptWarning } from "../domain/transcript.js";

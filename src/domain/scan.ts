@@ -1,4 +1,27 @@
-import type { Seconds } from "./time.js";
+import { ReelsightError } from "./errors.js";
+import { parseTimeSpec, type Seconds } from "./time.js";
+
+export interface Range {
+  start: Seconds;
+  end: Seconds;
+}
+
+/** `all`, or ranges such as `50:00-60:00,1:30-2:00`. Scan picks its own tiles, so a /count is refused. */
+export function parseRanges(text: string, pictureSeconds: Seconds): Range[] {
+  if (text === "all") return [{ start: 0 as Seconds, end: pictureSeconds }];
+  const refuse = (problem: string) =>
+    new ReelsightError(
+      "BAD_TIME",
+      `"${text}": ${problem} Give ranges such as 50:00-60:00, or all.`,
+    );
+  if (text.includes("/")) {
+    throw refuse("scan chooses its own tiles, so leave out /count.");
+  }
+  return parseTimeSpec(text, { duration: pictureSeconds }).map((item) => {
+    if (item.kind === "at") throw refuse("a single time is not a range.");
+    return { start: item.start, end: item.end };
+  });
+}
 
 /** A frame sampled for scan: its scene score and a 9x8 gray picture, row by row. */
 export interface ScanFrame {

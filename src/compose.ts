@@ -1,4 +1,10 @@
-import { grabFrames, probe, tileSheets, toWav } from "./adapters/ffmpeg.js";
+import {
+  grabFrames,
+  probe,
+  scanFrames,
+  tileSheets,
+  toWav,
+} from "./adapters/ffmpeg.js";
 import { ensureModel } from "./adapters/models.js";
 import { parseSource } from "./adapters/source.js";
 import { cacheRoot, openStore } from "./adapters/store.js";
@@ -12,7 +18,7 @@ export function compose(env: NodeJS.ProcessEnv, say: (text: string) => void) {
   };
   const root = cacheRoot(env);
   return createReelsight({
-    ffmpeg: { probe, grabFrames, tileSheets, toWav },
+    ffmpeg: { probe, grabFrames, scanFrames, tileSheets, toWav },
     transcriber: whisperCpp((name, signal) =>
       ensureModel(name, { root, signal, onDownload }),
     ),
