@@ -135,9 +135,11 @@ describe("reelsight MCP server", () => {
     expect(messages.length).toBeGreaterThanOrEqual(3);
     expect(messages[0]).toContain("Still watching");
 
-    const atEnd = messages.length;
+    // The client drops its progress listener once the answer arrives, so a late message shows up as an error.
+    const errors: Error[] = [];
+    client.onerror = (error) => errors.push(error);
     await new Promise((done) => setTimeout(done, 200));
-    expect(messages).toHaveLength(atEnd);
+    expect(errors).toEqual([]);
   });
 
   it("answers bad input with an error result the agent can read", async () => {
