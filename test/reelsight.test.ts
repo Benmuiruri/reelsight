@@ -9,7 +9,9 @@ import {
   fakeTranscriber,
 } from "../src/adapters/fake-transcriber.js";
 import {
+  frameRate,
   grabFrames,
+  grayFrames,
   probe,
   scanFrames,
   tileSheets,
@@ -25,7 +27,15 @@ const newDir = () => mkdtemp(join(tmpdir(), "reelsight-test-"));
 
 async function realDeps(): Promise<Deps> {
   return {
-    ffmpeg: { probe, grabFrames, scanFrames, tileSheets, toWav },
+    ffmpeg: {
+      probe,
+      frameRate,
+      grabFrames,
+      grayFrames,
+      scanFrames,
+      tileSheets,
+      toWav,
+    },
     store: openStore(await newDir()),
     parseSource,
     transcriber: fakeTranscriber(),
@@ -179,7 +189,9 @@ describe("watch", () => {
       ...(await realDeps()),
       ffmpeg: {
         probe: record("probe"),
+        frameRate: record("frameRate"),
         grabFrames: record("grabFrames"),
+        grayFrames: record("grayFrames"),
         scanFrames: record("scanFrames"),
         tileSheets: record("tileSheets"),
         toWav: record("toWav"),
@@ -316,5 +328,92 @@ describe("scan", () => {
     expect(tileTimes(await reelsight.scan(video, "0-9,3-6"))).toEqual(
       tileTimes(byKey),
     );
+  });
+});
+
+describe("motion", () => {
+  it("finds the red square's slide from 1 s to 2 s as one movement", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const video = await makeFixture("red-square.mp4");
+    await reelsight.watch(video, { noSpeech: true });
+
+    const { fps, segments } = await reelsight.motion(video, "0-3", {});
+
+    expect(fps).toBe(12);
+    expect(segments).toHaveLength(1);
+    const [segment] = segments;
+    expect(
+      Math.abs(Math.round((segment?.start ?? 0) * 12) - 12),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(Math.round((segment?.end ?? 0) * 12) - 24),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it("reports a range that moves the whole time as one movement, in video time", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const video = await makeFixture("red-square.mp4");
+    await reelsight.watch(video, { noSpeech: true });
+
+    const { times, segments, sheets } = await reelsight.motion(
+      video,
+      "1.2-1.8",
+      {},
+    );
+
+    expect(sheets.flatMap((sheet) => sheet.tiles.map((t) => t.at))).toEqual(
+      times,
+    );
+    for (const sheet of sheets) expect(existsSync(sheet.path)).toBe(true);
+    expect(segments).toHaveLength(1);
+    expect(segments[0]?.start).toBeCloseTo(1.2);
+    expect(Math.abs((segments[0]?.end ?? 0) - 1.8)).toBeLessThanOrEqual(1 / 12);
+  });
+
+  it("finds no movement in film grain, and never reads faster than the video's own 10 pictures per second", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const video = await makeFixture("grain.mp4");
+    await reelsight.watch(video, { noSpeech: true });
+
+    const { fps, times, segments } = await reelsight.motion(video, "0-2", {
+      fps: 12,
+    });
+
+    expect(fps).toBe(10);
+    expect(times).toHaveLength(20);
+    times.forEach((at, i) => {
+      expect(at).toBeCloseTo(i / 10);
+    });
+    expect(segments).toEqual([]);
+  });
+
+  it("refuses more than 64 pictures, and says how to ask for fewer", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const video = await makeFixture("scenes.mp4");
+    await reelsight.watch(video, { noSpeech: true });
+
+    await expect(reelsight.motion(video, "0-9", {})).rejects.toMatchObject({
+      code: "BAD_INPUT",
+      message: expect.stringContaining(
+        "shorter range or a lower rate",
+      ) as string,
+    });
+  });
+
+  it("maps the whole video at 4 pictures per second, without sheets", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const video = await makeFixture("red-square.mp4");
+    await reelsight.watch(video, { noSpeech: true });
+
+    const { fps, energy, segments, sheets } = await reelsight.motion(
+      video,
+      "all",
+      {},
+    );
+
+    expect(fps).toBe(4);
+    expect(energy).toHaveLength(11);
+    expect(segments).toHaveLength(1);
+    expect(sheets).toEqual([]);
   });
 });

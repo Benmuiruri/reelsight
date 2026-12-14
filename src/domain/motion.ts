@@ -1,4 +1,5 @@
-import type { Seconds } from "./time.js";
+import { ReelsightError } from "./errors.js";
+import { parseTimeSpec, type Seconds } from "./time.js";
 
 /** Gray pictures of one size, each row by row, one byte per pixel. */
 export interface GrayFrames {
@@ -84,4 +85,57 @@ export function movementSegments(energy: number[], fps: number): Segment[] {
     first = null;
   });
   return segments;
+}
+
+const DEFAULT_FPS = 12;
+const MAX_FPS = 30;
+const WHOLE_VIDEO_FPS = 4;
+const MAX_PICTURES = 64;
+
+/** Checks a motion request. The rate used never goes above the video's own; only a single range gets sheets. */
+export function planMotion(
+  text: string,
+  {
+    pictureSeconds,
+    videoFps,
+    fps: askedFps,
+  }: { pictureSeconds: Seconds; videoFps: number; fps?: number | undefined },
+): { start: Seconds; end: Seconds; fps: number; withSheets: boolean } {
+  if (text === "all") {
+    if (askedFps !== undefined) {
+      throw new ReelsightError(
+        "BAD_INPUT",
+        `motion over the whole video always reads ${String(WHOLE_VIDEO_FPS)} pictures per second, so leave out --fps.`,
+      );
+    }
+    const fps = Math.min(WHOLE_VIDEO_FPS, videoFps);
+    return { start: 0 as Seconds, end: pictureSeconds, fps, withSheets: false };
+  }
+  const asked = askedFps ?? DEFAULT_FPS;
+  if (!Number.isInteger(asked) || asked < 1 || asked > MAX_FPS) {
+    throw new ReelsightError(
+      "BAD_INPUT",
+      `--fps must be a whole number from 1 to ${String(MAX_FPS)}.`,
+    );
+  }
+  const refuse = (problem: string) =>
+    new ReelsightError(
+      "BAD_TIME",
+      `"${text}": ${problem} motion reads one range, such as 1:30-1:40, or all.`,
+    );
+  if (text.includes("/"))
+    throw refuse("motion reads every picture, so leave out /count.");
+  const items = parseTimeSpec(text, { duration: pictureSeconds });
+  const [item] = items;
+  if (items.length > 1) throw refuse("motion reads only one range at a time.");
+  if (item?.kind !== "range") throw refuse("a single time is not a range.");
+  const fps = Math.min(asked, videoFps);
+  const pictures = Math.ceil((item.end - item.start) * fps - 1e-6);
+  if (pictures > MAX_PICTURES) {
+    throw new ReelsightError(
+      "BAD_INPUT",
+      `"${text}" at ${String(fps)} pictures per second is ${String(pictures)} pictures, over the limit of ${String(MAX_PICTURES)}. Ask for a shorter range or a lower rate.`,
+    );
+  }
+  return { start: item.start, end: item.end, fps, withSheets: true };
 }

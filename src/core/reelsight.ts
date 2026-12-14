@@ -1,5 +1,7 @@
 import type {
+  frameRate,
   grabFrames,
+  grayFrames,
   probe,
   scanFrames,
   tileSheets,
@@ -18,6 +20,13 @@ import {
   type Manifest,
   type VideoManifest,
 } from "../domain/manifest.js";
+import {
+  motionEnergy,
+  movementSegments,
+  planMotion,
+  type Point,
+  type Segment as Movement,
+} from "../domain/motion.js";
 import { layoutSheets, planOverview } from "../domain/overview.js";
 import { parseRanges, planScan, sceneEnds } from "../domain/scan.js";
 import { formatTime, type Seconds } from "../domain/time.js";
@@ -33,7 +42,9 @@ import {
 export interface Deps {
   ffmpeg: {
     probe: typeof probe;
+    frameRate: typeof frameRate;
     grabFrames: typeof grabFrames;
+    grayFrames: typeof grayFrames;
     scanFrames: typeof scanFrames;
     tileSheets: typeof tileSheets;
     toWav: typeof toWav;
@@ -332,6 +343,56 @@ export function createReelsight({
         sheets.push(...made.sheets);
       }
       return sheets;
+    },
+
+    /** How much moves between gray pictures of one range, and the stretches where something moves. Times count from the video start. */
+    async motion(
+      ref: string,
+      rangeText: string,
+      {
+        fps: askedFps,
+        signal = new AbortController().signal,
+      }: { fps?: number | undefined; signal?: AbortSignal },
+    ): Promise<{
+      fps: number;
+      times: Seconds[];
+      energy: number[];
+      centres: (Point | null)[];
+      segments: Movement[];
+      sheets: VideoManifest["overview"]["sheets"];
+    }> {
+      const { key, manifest, path } = await findVideo(ref);
+      const pictureSeconds = await pictureLengthOf(ref, manifest, path, signal);
+      const { fps, withSheets, ...range } = planMotion(rangeText, {
+        pictureSeconds,
+        videoFps: await ffmpeg.frameRate(path, signal),
+        fps: askedFps,
+      });
+      const folder = `motion/${String(range.start)}-${String(range.end)}@${String(fps)}/`;
+      const frames = await ffmpeg.grayFrames(path, range, {
+        fps,
+        dir: await store.makeFolder(key, `${folder}frames`, { empty: true }),
+        signal,
+      });
+      const fromStart = (seconds: number) => (range.start + seconds) as Seconds;
+      const times = frames.pictures.map((_, i) => fromStart(i / fps));
+      const { energy, centres } = motionEnergy(frames);
+      const sheets = withSheets
+        ? (await makeSheets(path, key, folder, times, pictureSeconds, signal))
+            .sheets
+        : [];
+      return {
+        fps,
+        times,
+        energy,
+        centres,
+        segments: movementSegments(energy, fps).map((s) => ({
+          start: fromStart(s.start),
+          end: fromStart(s.end),
+          peak: fromStart(s.peak),
+        })),
+        sheets,
+      };
     },
   };
 }

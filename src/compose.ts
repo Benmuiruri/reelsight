@@ -1,5 +1,7 @@
 import {
+  frameRate,
   grabFrames,
+  grayFrames,
   probe,
   scanFrames,
   tileSheets,
@@ -18,7 +20,15 @@ export function compose(env: NodeJS.ProcessEnv, say: (text: string) => void) {
   };
   const root = cacheRoot(env);
   return createReelsight({
-    ffmpeg: { probe, grabFrames, scanFrames, tileSheets, toWav },
+    ffmpeg: {
+      probe,
+      frameRate,
+      grabFrames,
+      grayFrames,
+      scanFrames,
+      tileSheets,
+      toWav,
+    },
     transcriber: whisperCpp((name, signal) =>
       ensureModel(name, { root, signal, onDownload }),
     ),

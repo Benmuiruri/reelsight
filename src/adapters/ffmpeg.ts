@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ReelsightError } from "../domain/errors.js";
+import type { GrayFrames } from "../domain/motion.js";
 import type { ScanFrame } from "../domain/scan.js";
 import { parseTime, roundToTenth, type Seconds } from "../domain/time.js";
 import { run } from "./process.js";
@@ -54,6 +55,36 @@ export async function probe(
     );
   };
   return { audioSeconds: length(audio), pictureSeconds: length(picture) };
+}
+
+/** Pictures per second of the first picture stream; the real average when ffprobe knows it. */
+export async function frameRate(
+  path: string,
+  signal: AbortSignal,
+): Promise<number> {
+  const { stdout } = await run(
+    "ffprobe",
+    [
+      ["-v", "error", "-select_streams", "v:0"],
+      ["-show_entries", "stream=avg_frame_rate,r_frame_rate"],
+      ["-of", "json", path],
+    ].flat(),
+    { timeout: 30_000, signal },
+  );
+  const [stream] = (
+    JSON.parse(stdout) as {
+      streams: { avg_frame_rate?: string; r_frame_rate?: string }[];
+    }
+  ).streams;
+  for (const text of [stream?.avg_frame_rate, stream?.r_frame_rate]) {
+    const [top, bottom] = (text ?? "").split("/").map(Number);
+    const rate = (top ?? NaN) / (bottom ?? NaN);
+    if (Number.isFinite(rate) && rate > 0) return rate;
+  }
+  throw new ReelsightError(
+    "BAD_INPUT",
+    `ffprobe cannot tell how many pictures per second ${path} has.`,
+  );
 }
 
 function isCoverArt(stream: Stream): boolean {
@@ -171,6 +202,43 @@ export async function scanFrames(
       gray: gray.subarray(i * SCAN_PICTURE_BYTES, (i + 1) * SCAN_PICTURE_BYTES),
     }))
     .filter((frame) => frame.gray.length === SCAN_PICTURE_BYTES);
+}
+
+const GRAY_WIDTH = 64;
+const GRAY_HEIGHT = 36;
+
+/** 64x36 gray pictures at `fps` from `range.start`; picture i is at range.start + i / fps. */
+export async function grayFrames(
+  path: string,
+  range: { start: Seconds; end: Seconds },
+  { fps, dir, signal }: { fps: number; dir: string; signal: AbortSignal },
+): Promise<GrayFrames> {
+  const length = range.end - range.start;
+  const filters = [
+    `fps=${String(fps)}`,
+    `scale=${String(GRAY_WIDTH)}:${String(GRAY_HEIGHT)}`,
+    "format=gray",
+  ];
+  // ffmpeg can drop the last picture that fits in the range, so read one step more and cut back.
+  const readLength = length + 1 / fps;
+  await ffmpeg(
+    [
+      ["-ss", String(range.start), "-t", String(readLength), "-i", path],
+      ["-vf", filters.join(","), "-f", "rawvideo", "gray.raw"],
+    ].flat(),
+    { timeout: Math.max(60, readLength) * 1000, signal, cwd: dir },
+  );
+  const gray = await readFile(join(dir, "gray.raw"));
+  const size = GRAY_WIDTH * GRAY_HEIGHT;
+  const inRange = Math.ceil(length * fps - 1e-6);
+  const read = Math.floor(gray.length / size);
+  return {
+    width: GRAY_WIDTH,
+    height: GRAY_HEIGHT,
+    pictures: Array.from({ length: Math.min(read, inRange) }, (_, i) =>
+      gray.subarray(i * size, (i + 1) * size),
+    ),
+  };
 }
 
 /** Writes the first sound track as the 16 kHz mono wav whisper reads, and returns its path. */
