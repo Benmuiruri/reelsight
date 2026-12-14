@@ -15,6 +15,14 @@ describe("run", () => {
     expect(stdout).toBe(name);
   });
 
+  it("accepts a time limit worked out from a video length, like 149210.794 ms", async () => {
+    const { stdout } = await run(node, ["-e", "process.stdout.write('ok')"], {
+      timeout: 149_210.794,
+      signal: new AbortController().signal,
+    });
+    expect(stdout).toBe("ok");
+  });
+
   it.each([
     [
       "timeout",
