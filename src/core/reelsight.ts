@@ -23,6 +23,7 @@ import {
 import {
   motionEnergy,
   movementSegments,
+  planMotion,
   type Point,
   type Segment as Movement,
 } from "../domain/motion.js";
@@ -349,21 +350,24 @@ export function createReelsight({
       ref: string,
       rangeText: string,
       {
-        fps: askedFps = 12,
+        fps: askedFps,
         signal = new AbortController().signal,
-      }: { fps?: number; signal?: AbortSignal },
+      }: { fps?: number | undefined; signal?: AbortSignal },
     ): Promise<{
       fps: number;
       times: Seconds[];
       energy: number[];
       centres: (Point | null)[];
       segments: Movement[];
+      sheets: VideoManifest["overview"]["sheets"];
     }> {
       const { key, manifest, path } = await findVideo(ref);
       const pictureSeconds = await pictureLengthOf(ref, manifest, path, signal);
-      const [range] = parseRanges(rangeText, pictureSeconds);
-      if (!range) throw new ReelsightError("BAD_TIME", "No range given.");
-      const fps = Math.min(askedFps, await ffmpeg.frameRate(path, signal));
+      const { fps, withSheets, ...range } = planMotion(rangeText, {
+        pictureSeconds,
+        videoFps: await ffmpeg.frameRate(path, signal),
+        fps: askedFps,
+      });
       const folder = `motion/${String(range.start)}-${String(range.end)}@${String(fps)}/`;
       const frames = await ffmpeg.grayFrames(path, range, {
         fps,
@@ -371,10 +375,15 @@ export function createReelsight({
         signal,
       });
       const fromStart = (seconds: number) => (range.start + seconds) as Seconds;
+      const times = frames.pictures.map((_, i) => fromStart(i / fps));
       const { energy, centres } = motionEnergy(frames);
+      const sheets = withSheets
+        ? (await makeSheets(path, key, folder, times, pictureSeconds, signal))
+            .sheets
+        : [];
       return {
         fps,
-        times: frames.pictures.map((_, i) => fromStart(i / fps)),
+        times,
         energy,
         centres,
         segments: movementSegments(energy, fps).map((s) => ({
@@ -382,6 +391,7 @@ export function createReelsight({
           end: fromStart(s.end),
           peak: fromStart(s.peak),
         })),
+        sheets,
       };
     },
   };

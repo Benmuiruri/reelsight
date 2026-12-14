@@ -219,19 +219,23 @@ export async function grayFrames(
     `scale=${String(GRAY_WIDTH)}:${String(GRAY_HEIGHT)}`,
     "format=gray",
   ];
+  // ffmpeg can drop the last picture that fits in the range, so read one step more and cut back.
+  const readLength = length + 1 / fps;
   await ffmpeg(
     [
-      ["-ss", String(range.start), "-t", String(length), "-i", path],
+      ["-ss", String(range.start), "-t", String(readLength), "-i", path],
       ["-vf", filters.join(","), "-f", "rawvideo", "gray.raw"],
     ].flat(),
-    { timeout: Math.max(60, length) * 1000, signal, cwd: dir },
+    { timeout: Math.max(60, readLength) * 1000, signal, cwd: dir },
   );
   const gray = await readFile(join(dir, "gray.raw"));
   const size = GRAY_WIDTH * GRAY_HEIGHT;
+  const inRange = Math.ceil(length * fps - 1e-6);
+  const read = Math.floor(gray.length / size);
   return {
     width: GRAY_WIDTH,
     height: GRAY_HEIGHT,
-    pictures: Array.from({ length: Math.floor(gray.length / size) }, (_, i) =>
+    pictures: Array.from({ length: Math.min(read, inRange) }, (_, i) =>
       gray.subarray(i * size, (i + 1) * size),
     ),
   };

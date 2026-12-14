@@ -48,6 +48,12 @@ const recipes = {
     ["-filter_complex", "[0][1][2]concat=n=3:v=1:a=0"],
     ["-c:v", "libx264", "-pix_fmt", "yuv420p"],
   ].flat(),
+  // Still gray with new film grain on every picture, at 10 pictures per second.
+  "grain.mp4": [
+    ["-f", "lavfi", "-i", "color=gray:s=320x180:r=10:d=3"],
+    ["-vf", "noise=alls=20:allf=t"],
+    ["-c:v", "libx264", "-pix_fmt", "yuv420p"],
+  ].flat(),
   "silent.mp4": [
     ["-f", "lavfi", "-i", "color=red:s=64x36:r=10:d=3"],
     ["-c:v", "libx264", "-pix_fmt", "yuv420p"],
