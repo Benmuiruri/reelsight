@@ -128,6 +128,40 @@ describe("reelsight CLI", () => {
     expect(noRanges.stderr).toContain("--ranges");
   });
 
+  it("prints each movement and the sheet paths for motion, and exits 2 for --fps 0", async () => {
+    const reelsight = createReelsight({
+      ffmpeg: {
+        probe,
+        frameRate,
+        grabFrames,
+        grayFrames,
+        scanFrames,
+        tileSheets,
+        toWav,
+      },
+      store: openStore(await newCache()),
+      parseSource,
+      transcriber: fakeTranscriber(),
+    });
+    const video = await makeFixture("red-square.mp4");
+    await runCli(["watch", video, "--no-speech"], () => reelsight);
+
+    const motion = await runCli(
+      ["motion", video, "--range", "0-3"],
+      () => reelsight,
+    );
+    expect(motion.code).toBe(0);
+    expect(motion.stdout.match(/^movement /gm)).toHaveLength(1);
+    const sheet = /^ {2}(\/.+\.jpg)$/m.exec(motion.stdout)?.[1] ?? "";
+    expect(await readFile(sheet)).not.toHaveLength(0);
+
+    const zero = await runCli(
+      ["motion", video, "--range", "0-3", "--fps", "0"],
+      () => reelsight,
+    );
+    expect(zero.code).toBe(2);
+  });
+
   it("exits 1 with a message when stopped by Ctrl-C, instead of crashing", async () => {
     const video = await makeFixture("silent.mp4");
     const stopped = await runCli(

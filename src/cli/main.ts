@@ -19,6 +19,7 @@ const USAGE = `Usage:
                   [--model large-v3-turbo|small] [--language <code>] [--prompt <rare words>]
   reelsight frames <key or file> --at <times> [--json]
   reelsight scan <key or file> --ranges <ranges or all> [--json]
+  reelsight motion <key or file> --range <range or all> [--fps N] [--json]
 `;
 
 const BAD_INPUT_CODES = new Set(["BAD_INPUT", "BAD_TIME", "PAST_END"]);
@@ -118,6 +119,53 @@ export async function main(
                   `${sheet.path}\n  ${sheet.tiles.map((t) => formatTime(t.at)).join(" ")}\n`,
               )
               .join(""),
+      );
+      return 0;
+    }
+    if (command === "motion") {
+      const { values, positionals } = parseArgs({
+        args,
+        allowPositionals: true,
+        options: {
+          range: { type: "string" },
+          fps: { type: "string" },
+          json: { type: "boolean", default: false },
+        },
+      });
+      if (values.range === undefined) {
+        throw usage("motion needs --range <range or all>.");
+      }
+      const result = await reelsight.motion(
+        onlyOne(positionals),
+        values.range,
+        {
+          fps: values.fps === undefined ? undefined : Number(values.fps),
+          signal,
+        },
+      );
+      const { fps, times, energy, centres, segments, sheets } = result;
+      stdout(
+        values.json
+          ? toJson(result)
+          : [
+              `${String(fps)} pictures per second`,
+              ...segments.map(
+                (s) =>
+                  `movement ${formatTime(s.start)}-${formatTime(s.end)}  peak ${formatTime(s.peak)}`,
+              ),
+              ...(sheets.length > 0
+                ? ["sheets:", ...sheets.map((s) => `  ${s.path}`)]
+                : []),
+              "steps:",
+              ...times.slice(0, -1).map((at, i) => {
+                const centre = centres[i];
+                const where = centre
+                  ? `${centre.x.toFixed(2)},${centre.y.toFixed(2)}`
+                  : "none";
+                return `  ${formatTime(at)}  energy ${(energy[i] ?? 0).toFixed(4)}  centre ${where}`;
+              }),
+              "",
+            ].join("\n"),
       );
       return 0;
     }

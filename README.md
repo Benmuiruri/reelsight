@@ -113,6 +113,26 @@ node dist/cli/bin.js scan 6c18aeaa5d78ed04 --ranges all
 own sheets. The command prints each sheet file, with the times of its pictures in order underneath.
 Watch the video first.
 
+**See how things move in a stretch.** This reads small gray pictures at a steady rate and measures how much
+changes between each picture and the next:
+
+```sh
+node dist/cli/bin.js motion talk.mp4 --range 1:30-1:35
+node dist/cli/bin.js motion talk.mp4 --range 1:30-1:35 --fps 24
+node dist/cli/bin.js motion 6c18aeaa5d78ed04 --range all
+```
+
+`--range` takes one range, or `all` for the whole video. `--fps` is the number of pictures per second, a
+whole number from 1 to 30 (12 if left out). It never goes above the video's own rate, and the command
+prints the rate it used. One range may need at most 64 pictures, so ask for a shorter range or a lower
+rate if it says no.
+
+The command prints each stretch where something moves (start, end, and the moment of most change), then
+sheets of the pictures it read, then one line per step: how much of the picture changed, and the centre of
+the change (left to right and top to bottom, 0 to 1). `--range all` reads 4 pictures per second, takes
+no `--fps`, makes no sheets, and has no picture limit. Use it to find a stretch to look at more closely.
+Watch the video first.
+
 Add `--json` to any command to get the result as JSON. The command exits with 2 when the input is wrong
 and 1 for any other error.
 
