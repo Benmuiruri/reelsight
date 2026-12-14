@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fakeTranscriber } from "../src/adapters/fake-transcriber.js";
 import {
+  frameRate,
   grabFrames,
+  grayFrames,
   probe,
   scanFrames,
   tileSheets,
@@ -56,7 +58,15 @@ describe("reelsight CLI", () => {
   it("passes every speech option of watch on, and prints where the index file is", async () => {
     const transcriber = fakeTranscriber();
     const reelsight = createReelsight({
-      ffmpeg: { probe, grabFrames, scanFrames, tileSheets, toWav },
+      ffmpeg: {
+        probe,
+        frameRate,
+        grabFrames,
+        grayFrames,
+        scanFrames,
+        tileSheets,
+        toWav,
+      },
       store: openStore(await newCache()),
       parseSource,
       transcriber,
@@ -81,7 +91,15 @@ describe("reelsight CLI", () => {
 
   it("scans the ranges given, printing each sheet with its tile times, and exits 2 without --ranges", async () => {
     const reelsight = createReelsight({
-      ffmpeg: { probe, grabFrames, scanFrames, tileSheets, toWav },
+      ffmpeg: {
+        probe,
+        frameRate,
+        grabFrames,
+        grayFrames,
+        scanFrames,
+        tileSheets,
+        toWav,
+      },
       store: openStore(await newCache()),
       parseSource,
       transcriber: fakeTranscriber(),

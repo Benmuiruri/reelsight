@@ -9,7 +9,9 @@ import {
   fakeTranscriber,
 } from "../src/adapters/fake-transcriber.js";
 import {
+  frameRate,
   grabFrames,
+  grayFrames,
   probe,
   scanFrames,
   tileSheets,
@@ -25,7 +27,15 @@ const newDir = () => mkdtemp(join(tmpdir(), "reelsight-test-"));
 
 async function realDeps(): Promise<Deps> {
   return {
-    ffmpeg: { probe, grabFrames, scanFrames, tileSheets, toWav },
+    ffmpeg: {
+      probe,
+      frameRate,
+      grabFrames,
+      grayFrames,
+      scanFrames,
+      tileSheets,
+      toWav,
+    },
     store: openStore(await newDir()),
     parseSource,
     transcriber: fakeTranscriber(),
@@ -179,7 +189,9 @@ describe("watch", () => {
       ...(await realDeps()),
       ffmpeg: {
         probe: record("probe"),
+        frameRate: record("frameRate"),
         grabFrames: record("grabFrames"),
+        grayFrames: record("grayFrames"),
         scanFrames: record("scanFrames"),
         tileSheets: record("tileSheets"),
         toWav: record("toWav"),
@@ -316,5 +328,25 @@ describe("scan", () => {
     expect(tileTimes(await reelsight.scan(video, "0-9,3-6"))).toEqual(
       tileTimes(byKey),
     );
+  });
+});
+
+describe("motion", () => {
+  it("finds the red square's slide from 1 s to 2 s as one movement", async () => {
+    const reelsight = createReelsight(await realDeps());
+    const video = await makeFixture("red-square.mp4");
+    await reelsight.watch(video, { noSpeech: true });
+
+    const { fps, segments } = await reelsight.motion(video, "0-3", {});
+
+    expect(fps).toBe(12);
+    expect(segments).toHaveLength(1);
+    const [segment] = segments;
+    expect(
+      Math.abs(Math.round((segment?.start ?? 0) * 12) - 12),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(Math.round((segment?.end ?? 0) * 12) - 24),
+    ).toBeLessThanOrEqual(1);
   });
 });
