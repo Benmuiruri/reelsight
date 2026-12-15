@@ -48,7 +48,11 @@ type Sheet = Awaited<ReturnType<Reelsight["scan"]>>[number];
 const sheetLabel = (sheet: Sheet) =>
   `${sheet.path}  tiles at ${sheet.tiles.map((t) => formatTime(t.at)).join(" ")}`;
 
-export function createMcpServer(reelsight: Reelsight): McpServer {
+/** `progressEvery`: milliseconds between progress messages while `watch` runs. */
+export function createMcpServer(
+  reelsight: Reelsight,
+  { progressEvery = 15_000 } = {},
+): McpServer {
   const server = new McpServer({ name: "reelsight", version: "0.0.0" });
 
   server.registerTool(
@@ -67,8 +71,30 @@ export function createMcpServer(reelsight: Reelsight): McpServer {
         prompt: z.string().optional().describe("Rare words said in it."),
       },
     },
-    async ({ file, ...options }, { signal }) => {
-      const manifest = await reelsight.watch(file, { ...options, signal });
+    async ({ file, ...options }, { signal, _meta, sendNotification }) => {
+      const progressToken = _meta?.progressToken;
+      const started = Date.now();
+      const timer =
+        progressToken === undefined
+          ? undefined
+          : setInterval(() => {
+              const seconds = ((Date.now() - started) / 1000) as Parameters<
+                typeof formatTime
+              >[0];
+              void sendNotification({
+                method: "notifications/progress",
+                params: {
+                  progressToken,
+                  progress: seconds,
+                  message: `Still watching: ${formatTime(seconds)} so far.`,
+                },
+              }).catch(() => undefined);
+            }, progressEvery);
+      const manifest = await reelsight
+        .watch(file, { ...options, signal })
+        .finally(() => {
+          clearInterval(timer);
+        });
       const sheets = manifest.kind === "video" ? manifest.overview.sheets : [];
       return result(
         manifest,

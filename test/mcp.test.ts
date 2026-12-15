@@ -14,13 +14,17 @@ import {
   tileSheets,
   toWav,
 } from "../src/adapters/ffmpeg.js";
+import type { Transcriber } from "../src/adapters/whisper-cpp.js";
 import { parseSource } from "../src/adapters/source.js";
 import { openStore } from "../src/adapters/store.js";
 import { createReelsight } from "../src/core/reelsight.js";
 import { createMcpServer } from "../src/mcp/server.js";
 import { makeFixture } from "./fixtures.js";
 
-async function connect() {
+async function connect({
+  transcriber,
+  progressEvery = 15_000,
+}: { transcriber?: Transcriber; progressEvery?: number } = {}) {
   const reelsight = createReelsight({
     ffmpeg: {
       probe,
@@ -33,10 +37,10 @@ async function connect() {
     },
     store: openStore(await mkdtemp(join(tmpdir(), "reelsight-"))),
     parseSource,
-    transcriber: fakeTranscriber(),
+    transcriber: transcriber ?? fakeTranscriber(),
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  await createMcpServer(reelsight).connect(serverSide);
+  await createMcpServer(reelsight, { progressEvery }).connect(serverSide);
   const client = new Client({ name: "test", version: "0" });
   await client.connect(clientSide);
   return client;
@@ -106,6 +110,36 @@ describe("reelsight MCP server", () => {
     expect(listed).toHaveLength(20);
     expect(frames.images).toHaveLength(16);
     expect(frames.text.at(-1)).toContain("16 of 20");
+  });
+
+  it("sends progress while a long watch runs, and stops when it ends", async () => {
+    const quick = fakeTranscriber();
+    const client = await connect({
+      transcriber: {
+        async transcribe(wav, options) {
+          await new Promise((done) => setTimeout(done, 300));
+          return quick.transcribe(wav, options);
+        },
+      },
+      progressEvery: 50,
+    });
+    const messages: (string | undefined)[] = [];
+    await client.callTool(
+      {
+        name: "watch",
+        arguments: { file: await makeFixture("red-square.mp4") },
+      },
+      undefined,
+      { onprogress: ({ message }) => messages.push(message) },
+    );
+    expect(messages.length).toBeGreaterThanOrEqual(3);
+    expect(messages[0]).toContain("Still watching");
+
+    // The client drops its progress listener once the answer arrives, so a late message shows up as an error.
+    const errors: Error[] = [];
+    client.onerror = (error) => errors.push(error);
+    await new Promise((done) => setTimeout(done, 200));
+    expect(errors).toEqual([]);
   });
 
   it("answers bad input with an error result the agent can read", async () => {

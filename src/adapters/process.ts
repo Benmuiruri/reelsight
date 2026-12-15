@@ -14,7 +14,7 @@ export async function run(
   }: { timeout: number; signal: AbortSignal; cwd?: string },
 ): Promise<{ stdout: string; stderr: string }> {
   try {
-    return await exec(cmd, args, { timeout, signal, cwd });
+    return await exec(cmd, args, { timeout: Math.ceil(timeout), signal, cwd });
   } catch (error) {
     if (signal.aborted) throw error;
     const failure = error as {
