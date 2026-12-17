@@ -2,85 +2,85 @@
   {
     "id": "titles-1",
     "clip": "titles",
-    "question": "At what time, in seconds from the start of the clip, does the red bar begin sliding into the picture?",
+    "question": "At what time does the red bar start sliding into the picture?",
     "answer": "1.0 s",
-    "accept": "Any time within 0.2 s of 1.0 s (0.8 s to 1.2 s)."
+    "accept": "A time in seconds within 0.2 s of 1.0 (0.8 to 1.2 s)."
   },
   {
     "id": "titles-2",
     "clip": "titles",
     "question": "As the red bar slides in and comes to rest, how does its speed change during that move?",
     "answer": "It starts fast and slows down to a stop at the end (easeOut).",
-    "accept": "Must say it starts fast and slows down at the end, or decelerates into its resting place. Wrong if it says steady speed, speeds up, speeds up then slows down, or goes past its resting point and comes back."
+    "accept": "Must say it starts fast and slows down toward the end, for example 'slows down at the end' or 'decelerates'. Wrong if it says steady, speeds up, speeds up then slows down, or goes past its end point and comes back."
   },
   {
     "id": "titles-3",
     "clip": "titles",
-    "question": "When the light blue bar slides into the picture, is its speed steady, or does it speed up, slow down, or both?",
-    "answer": "Steady speed the whole way (linear).",
-    "accept": "Must say constant, steady, or uniform speed, with no speeding up or slowing down. Wrong if it names any acceleration or deceleration."
+    "question": "At what time does the light blue bar come to rest after sliding into the picture?",
+    "answer": "3.5 s",
+    "accept": "A time in seconds within 0.2 s of 3.5 (3.3 to 3.7 s)."
   },
   {
     "id": "titles-4",
     "clip": "titles",
-    "question": "Which bar starts to leave the picture first, the red bar or the light blue bar?",
-    "answer": "The red bar.",
-    "accept": "Must name the red bar."
+    "question": "Near the end of the clip the light blue bar slides out of the picture. How does its speed change during that move?",
+    "answer": "It starts slow and speeds up (easeIn).",
+    "accept": "Must say it starts slow and speeds up, for example 'speeds up' or 'accelerates'. Wrong if it says steady, slows down, speeds up then slows down, or goes past its end point and comes back."
   },
   {
     "id": "card-1",
     "clip": "card",
-    "question": "During the white card's first move across the picture, how does its speed change?",
-    "answer": "It speeds up and then slows down (easeInOut).",
-    "accept": "Must say it starts slow, speeds up, and then slows down to a stop at the end; both parts are required. Wrong if it says steady speed, only speeds up, only slows down, or goes past its end point and comes back."
+    "question": "At what time does the white card first start moving?",
+    "answer": "1.0 s",
+    "accept": "A time in seconds within 0.2 s of 1.0 (0.8 to 1.2 s)."
   },
   {
     "id": "card-2",
     "clip": "card",
-    "question": "At what time, in seconds from the start of the clip, does the white card finish its first move and come to rest?",
-    "answer": "3.0 s",
-    "accept": "Any time within 0.2 s of 3.0 s (2.8 s to 3.2 s)."
+    "question": "During the white card's first move, how does its speed change?",
+    "answer": "It speeds up and then slows down (easeInOut).",
+    "accept": "Must say it speeds up and then slows down, for example 'gradual start and gradual stop' or 'accelerates then decelerates'. Wrong if it says steady, only speeds up, only slows down, or goes past its end point and comes back."
   },
   {
     "id": "card-3",
     "clip": "card",
-    "question": "In the white card's second move, does it go past the place where it finally stops and then come back, or does it stop at that place directly?",
+    "question": "During the white card's second move, how does its speed change as it reaches its new position?",
     "answer": "It goes past its end point and comes back to settle (overshoot).",
-    "accept": "Must say it overshoots, going beyond its final resting place and then moving back to settle there. Wrong if it says it stops directly."
+    "accept": "Must say it goes past (overshoots) its end point and then comes back or settles back. Wrong if it says only steady, speeds up, slows down, or speeds up then slows down without mentioning going past and returning."
   },
   {
     "id": "card-4",
     "clip": "card",
-    "question": "In which direction does the white card travel during its last move?",
-    "answer": "Straight up.",
-    "accept": "Must say straight up or vertically upward, with no sideways movement. Wrong if it says up-left, up-right, down, or any diagonal."
+    "question": "At what time does the white card finish its last move and stop?",
+    "answer": "8.5 s",
+    "accept": "A time in seconds within 0.2 s of 8.5 (8.3 to 8.7 s)."
   },
   {
     "id": "two-shapes-1",
     "clip": "two-shapes",
-    "question": "During the yellow square's first move across the top of the picture, is its speed steady, or does it speed up, slow down, or both?",
-    "answer": "Steady speed the whole way (linear).",
-    "accept": "Must say constant, steady, or uniform speed, with no speeding up or slowing down. Wrong if it names any acceleration or deceleration."
+    "question": "At what time does the yellow square stop at the end of its first move?",
+    "answer": "2.5 s",
+    "accept": "A time in seconds within 0.2 s of 2.5 (2.3 to 2.7 s)."
   },
   {
     "id": "two-shapes-2",
     "clip": "two-shapes",
-    "question": "After the yellow square reaches the right side and stops, which square is the next one to start moving, the yellow square or the green square?",
-    "answer": "The yellow square.",
-    "accept": "Must name the yellow square."
+    "question": "At what time does the green square start moving?",
+    "answer": "4.5 s",
+    "accept": "A time in seconds within 0.2 s of 4.5 (4.3 to 4.7 s)."
   },
   {
     "id": "two-shapes-3",
     "clip": "two-shapes",
-    "question": "During the stretch when both squares are moving at the same time, in which direction is each square heading?",
-    "answer": "The yellow square moves diagonally down and to the left, toward the bottom-left. The green square moves diagonally up and to the right, toward the top-right. They travel along the same diagonal in opposite directions.",
-    "accept": "Must say the yellow square goes down-left and the green square goes up-right; both are required. Wrong if the directions are swapped or either one is wrong."
+    "question": "While both squares are moving at the same time, one of them comes to a stop first. Which square stops first, and at what time?",
+    "answer": "The yellow square, at 6.0 s.",
+    "accept": "Must name the yellow square and give a time within 0.2 s of 6.0 (5.8 to 6.2 s). Wrong if it names the green square or the time is outside that range."
   },
   {
     "id": "two-shapes-4",
     "clip": "two-shapes",
-    "question": "While both squares are moving at the same time, which square comes to rest first, the yellow square or the green square?",
-    "answer": "The yellow square (it stops at about 6.0 s; the green square stops at about 6.5 s).",
-    "accept": "Must name the yellow square."
+    "question": "How does the green square's speed change during its move?",
+    "answer": "It starts fast and slows down to a stop at the end (easeOut).",
+    "accept": "Must say it starts fast and slows down toward the end, for example 'slows down at the end' or 'decelerates'. Wrong if it says steady, speeds up, speeds up then slows down, or goes past its end point and comes back."
   }
 ]
