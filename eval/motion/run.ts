@@ -198,9 +198,15 @@ ${asked.map((q) => `${q.id}: ${q.question}`).join("\n")}
 Reply with JSON only: an object from each question id to your answer.`,
     [...answerFlags(arm), ...modelFlags],
     (reply) => {
-      const answers = parseJson(reply.text) as Answers | null;
-      const complete = asked.every((q) => typeof answers?.[q.id] === "string");
-      return complete ? answers : null;
+      // An agent may give a time as a bare number.
+      const raw = parseJson(reply.text) as Record<string, unknown> | null;
+      const answers: Answers = {};
+      for (const q of asked) {
+        const value = raw?.[q.id];
+        if (typeof value !== "string" && typeof value !== "number") return null;
+        answers[q.id] = String(value);
+      }
+      return answers;
     },
   );
   return { arm, clip, result };
