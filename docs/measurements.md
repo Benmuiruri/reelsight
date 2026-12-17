@@ -1,6 +1,52 @@
 # Measurements
 
-## Motion eval (Set B), 2026-12-17
+## Motion eval, hard set (Set B), 2026-12-17
+
+**On harder clips, the `motion` tool made Claude Sonnet score worse, not better.** The group with
+`motion` got 8 of 12 right, and the group without it got 10 of 12. The bar was a lead of at least 3 for
+the `motion` group, so it was **not met**. The `motion` group again cost less, because it looked at fewer
+pictures.
+
+| Group            | Right | Wrong | Unknown | Cost     |
+| ---------------- | ----- | ----- | ------- | -------- |
+| With `motion`    | 8     | 4     | 0       | 0.19 USD |
+| Without `motion` | 10    | 2     | 0       | 0.47 USD |
+
+The grader (Claude Opus 5.5) cost about 0.05 USD. A first attempt cost 1.18 USD and gave no verdict,
+because the run script rejected an answer written as a bare number. Writing the questions cost 0.11 USD.
+
+### Why the `motion` group lost
+
+- **Textured clip, 3 of its 4 misses.** The agent called only `motion all` and answered from it. It never
+  measured a short range and never looked at a full picture.
+  - `motion all` reads 4 pictures per second, so its times are only good to a quarter of a second. It
+    answered 4.25 s for 4.5 s, and 5.0 s for 5.5 s.
+  - It called an overshoot "speeds up then slows down". That move happens while the other square moves too,
+    which is when the centre of change means nothing (SKILL.md says so). The agent trusted it anyway.
+- **Pan clip, both groups missed one.** Neither could tell when the purple square stopped moving across the
+  background while the camera was also moving.
+- The group without `motion` used up to 33 full pictures on the textured clip, and read every time and
+  overshoot from them.
+
+### What to change
+
+SKILL.md should say that `motion all` is only a map for choosing ranges, never the source of a time or a
+speed. Times come from a short range or from frames. When two things move at once, judge from pictures.
+
+### How it was run
+
+The same as the first set below, with these changes:
+
+- **Clips:** `eval/motion/settings-hard.json`, on a still, busy texture. One clip has the camera pan across
+  a background wider than the picture, while a square moves across the background at the same time.
+  Another has four squares moving at once.
+- **Questions:** `eval/motion/questions-hard.json`. Every question about the crowd clip is about a moment
+  when two or more squares move.
+- **Answer model:** Claude Sonnet 5.5. The grader stayed on Claude Opus 5.5.
+- **Run with:** `node eval/motion/run.ts <new work folder> --set hard --model sonnet`. Every answer and
+  grade is in `eval/motion/results/2026-12-17-hard.json`.
+
+## Motion eval, first set (Set B), 2026-12-17
 
 **Does the `motion` tool help an agent answer "how does it move?" questions?** Not in score: both groups
 got all 12 questions right. The bar was a lead of at least 3 of 12 for the `motion` group, so it was
