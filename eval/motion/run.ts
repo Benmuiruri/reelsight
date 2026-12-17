@@ -1,5 +1,7 @@
-// Runs the motion eval: node eval/motion/run.ts <work folder> [--check-tools].
+// Runs the motion eval: node eval/motion/run.ts <work folder> [--set hard] [--model sonnet] [--check-tools].
+// --set picks settings-<set>.json and questions-<set>.json; --model is for the answer agents only.
 // Needs `pnpm build` and the `claude` command. Use a new work folder for each run.
+import { parseArgs } from "node:util";
 import { execFile, execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -31,13 +33,26 @@ const arms = { motion: [...TOOLS, "motion"], noMotion: TOOLS };
 type Arm = keyof typeof arms;
 const armNames = Object.keys(arms) as Arm[];
 
-const workArg = process.argv[2];
+const { values: options, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    set: { type: "string" },
+    model: { type: "string" },
+    "check-tools": { type: "boolean", default: false },
+  },
+});
+const [workArg] = positionals;
 if (workArg === undefined) {
-  throw new Error("usage: run.ts <work folder> [--check-tools]");
+  throw new Error(
+    "usage: run.ts <work folder> [--set hard] [--model sonnet] [--check-tools]",
+  );
 }
 const work = resolve(workArg);
+const suffix = options.set === undefined ? "" : `-${options.set}`;
+const modelFlags =
+  options.model === undefined ? [] : ["--model", options.model];
 const questions = JSON.parse(
-  readFileSync(join(here, "questions.json"), "utf8"),
+  readFileSync(join(here, `questions${suffix}.json`), "utf8"),
 ) as Question[];
 const clips = [...new Set(questions.map((q) => q.clip))];
 const skill = readFileSync(join(repo, "skill/SKILL.md"), "utf8");
@@ -148,20 +163,28 @@ function answerFlags(arm: Arm): string[] {
   ];
 }
 
-if (process.argv.includes("--check-tools")) {
+if (options["check-tools"]) {
   for (const arm of armNames) {
     const checked = await claude(
       `check-${arm}`,
       "Reply with the word ok.",
-      answerFlags(arm),
+      [...answerFlags(arm), ...modelFlags],
       (reply) => reply.tools,
     );
-    console.log(arm, checked?.value.join(" ") ?? "failed");
+    console.log(
+      arm,
+      checked?.models.join(" ") ?? "",
+      checked?.value.join(" ") ?? "failed",
+    );
   }
   process.exit(0);
 }
 
-execFileSync("node", [join(here, "render.ts"), join(work, "clips")]);
+execFileSync("node", [
+  join(here, "render.ts"),
+  join(work, "clips"),
+  join(here, `settings${suffix}.json`),
+]);
 
 async function answer(arm: Arm, clip: string) {
   const asked = questions.filter((q) => q.clip === clip);
@@ -173,7 +196,7 @@ Give times in seconds. If you cannot tell, answer "unknown". Answer each in one 
 ${asked.map((q) => `${q.id}: ${q.question}`).join("\n")}
 
 Reply with JSON only: an object from each question id to your answer.`,
-    answerFlags(arm),
+    [...answerFlags(arm), ...modelFlags],
     (reply) => {
       const answers = parseJson(reply.text) as Answers | null;
       const complete = asked.every((q) => typeof answers?.[q.id] === "string");

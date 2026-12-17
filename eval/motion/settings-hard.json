@@ -1,0 +1,152 @@
+{
+  "background": "texture",
+  "about": "Each clip is 1280x720 pixels, 30 pictures per second, 10 seconds. The background is a still, blotchy green texture. Each clip is drawn on a canvas, and the picture is a 1280x720 window onto it. When a clip has camera moves, they give the window's top-left corner on the canvas, so while the camera moves, everything in the picture shifts the other way. Shape positions are the top-left corner of each shape on the canvas, so a shape's moves are relative to the background, not to the picture. A shape or the camera holds still between its moves. Easings: linear is steady speed; easeOut starts fast and slows to a stop; easeIn starts slow and speeds up; easeInOut speeds up then slows down; overshoot goes past its end point by about a tenth of the distance and comes back to settle.",
+  "clips": [
+    {
+      "name": "textured",
+      "canvas": [1280, 720],
+      "shapes": [
+        {
+          "look": "orange square, 70x70",
+          "color": "0xff8800",
+          "size": [70, 70],
+          "moves": [
+            {
+              "start": 1,
+              "end": 2.2,
+              "from": [100, 300],
+              "to": [900, 300],
+              "easing": "easeInOut"
+            },
+            {
+              "start": 5,
+              "end": 6,
+              "from": [900, 300],
+              "to": [900, 600],
+              "easing": "overshoot"
+            }
+          ]
+        },
+        {
+          "look": "cyan square, 70x70",
+          "color": "0x00bbbb",
+          "size": [70, 70],
+          "moves": [
+            {
+              "start": 3,
+              "end": 4.5,
+              "from": [1100, 100],
+              "to": [300, 150],
+              "easing": "easeOut"
+            },
+            {
+              "start": 5.5,
+              "end": 7,
+              "from": [300, 150],
+              "to": [600, 500],
+              "easing": "linear"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pan",
+      "canvas": [1920, 720],
+      "camera": [
+        {
+          "start": 2,
+          "end": 5,
+          "from": [0, 0],
+          "to": [640, 0],
+          "easing": "easeInOut"
+        }
+      ],
+      "shapes": [
+        {
+          "look": "purple square, 80x80",
+          "color": "0xaa44ff",
+          "size": [80, 80],
+          "moves": [
+            {
+              "start": 3,
+              "end": 4,
+              "from": [700, 300],
+              "to": [1300, 300],
+              "easing": "linear"
+            },
+            {
+              "start": 6.5,
+              "end": 7.5,
+              "from": [1300, 300],
+              "to": [1300, 550],
+              "easing": "easeIn"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "crowd",
+      "canvas": [1280, 720],
+      "shapes": [
+        {
+          "look": "red square, 60x60",
+          "color": "red",
+          "size": [60, 60],
+          "moves": [
+            {
+              "start": 1,
+              "end": 3,
+              "from": [100, 100],
+              "to": [1000, 100],
+              "easing": "linear"
+            }
+          ]
+        },
+        {
+          "look": "blue square, 60x60",
+          "color": "0x3366ff",
+          "size": [60, 60],
+          "moves": [
+            {
+              "start": 1.5,
+              "end": 3.5,
+              "from": [1000, 600],
+              "to": [100, 600],
+              "easing": "easeOut"
+            }
+          ]
+        },
+        {
+          "look": "white square, 60x60",
+          "color": "white",
+          "size": [60, 60],
+          "moves": [
+            {
+              "start": 2,
+              "end": 3,
+              "from": [600, 50],
+              "to": [600, 620],
+              "easing": "easeIn"
+            }
+          ]
+        },
+        {
+          "look": "yellow square, 60x60",
+          "color": "yellow",
+          "size": [60, 60],
+          "moves": [
+            {
+              "start": 2.5,
+              "end": 4.5,
+              "from": [100, 350],
+              "to": [900, 350],
+              "easing": "overshoot"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

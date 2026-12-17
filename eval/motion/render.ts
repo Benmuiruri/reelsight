@@ -1,7 +1,7 @@
-// Makes the motion eval clips from settings.json: node eval/motion/render.ts <out folder>
+// Makes the motion eval clips: node eval/motion/render.ts <out folder> [settings file]
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 type Easing = "linear" | "easeOut" | "easeIn" | "easeInOut" | "overshoot";
 interface Move {
@@ -18,6 +18,8 @@ interface Shape {
 }
 interface Clip {
   name: string;
+  canvas?: [number, number];
+  camera?: Move[];
   shapes: Shape[];
 }
 
@@ -45,10 +47,18 @@ function position(moves: Move[], axis: 0 | 1): string {
   }, String(last.to[axis]));
 }
 
-function render(clip: Clip, folder: string): void {
+/** A still, blotchy texture: the noise pattern is the same in every picture. */
+const texture = (width: number, height: number) =>
+  `noise=alls=100:allf=u,scale=${String(width / 16)}:${String(height / 16)}:flags=neighbor,scale=${String(width)}:${String(height)}:flags=bicubic`;
+
+function render(clip: Clip, folder: string, textured: boolean): void {
   const length = `r=${String(RATE)}:d=${String(SECONDS)}`;
+  const [width, height] = clip.canvas ?? [1280, 720];
+  const background = textured
+    ? `color=c=0x305a30:s=${String(width)}x${String(height)}:${length},${texture(width, height)}`
+    : `color=c=0x202830:s=${String(width)}x${String(height)}:${length}`;
   const inputs = [
-    `color=c=0x202830:s=1280x720:${length}`,
+    background,
     ...clip.shapes.map(
       (s) => `color=c=${s.color}:s=${s.size.join("x")}:${length}`,
     ),
@@ -56,9 +66,14 @@ function render(clip: Clip, folder: string): void {
   const filter = clip.shapes
     .map((shape, i) => {
       const below = i === 0 ? "[0]" : `[v${String(i)}]`;
-      const out = i === clip.shapes.length - 1 ? "" : `[v${String(i + 1)}]`;
-      return `${below}[${String(i + 1)}]overlay=x='${position(shape.moves, 0)}':y='${position(shape.moves, 1)}'${out}`;
+      return `${below}[${String(i + 1)}]overlay=x='${position(shape.moves, 0)}':y='${position(shape.moves, 1)}'[v${String(i + 1)}]`;
     })
+    .concat(
+      `[v${String(clip.shapes.length)}]` +
+        (clip.camera
+          ? `crop=w=1280:h=720:x='${position(clip.camera, 0)}':y='${position(clip.camera, 1)}'`
+          : "null"),
+    )
     .join(";");
   execFileSync("ffmpeg", [
     ...["-y", "-v", "error", ...inputs, "-filter_complex", filter],
@@ -67,10 +82,15 @@ function render(clip: Clip, folder: string): void {
   ]);
 }
 
-const folder = process.argv[2];
-if (folder === undefined) throw new Error("usage: render.ts <out folder>");
+const [
+  folder,
+  settingsFile = new URL("settings.json", import.meta.url).pathname,
+] = process.argv.slice(2);
+if (folder === undefined) {
+  throw new Error("usage: render.ts <out folder> [settings file]");
+}
 mkdirSync(folder, { recursive: true });
-const { clips } = JSON.parse(
-  readFileSync(new URL("settings.json", import.meta.url), "utf8"),
-) as { clips: Clip[] };
-for (const clip of clips) render(clip, folder);
+const { clips, background } = JSON.parse(
+  readFileSync(resolve(settingsFile), "utf8"),
+) as { clips: Clip[]; background?: "texture" };
+for (const clip of clips) render(clip, folder, background === "texture");
