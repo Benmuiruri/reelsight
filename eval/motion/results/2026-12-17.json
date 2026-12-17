@@ -1,0 +1,166 @@
+{
+  "label": {
+    "X": "noMotion",
+    "Y": "motion"
+  },
+  "models": ["claude-opus-5-5"],
+  "costUsd": 2.6428019999999997,
+  "scores": {
+    "motion": {
+      "right": 12,
+      "wrong": 0,
+      "unknown": 0
+    },
+    "noMotion": {
+      "right": 12,
+      "wrong": 0,
+      "unknown": 0
+    }
+  },
+  "questions": [
+    {
+      "id": "titles-1",
+      "question": "At what time does the red bar start sliding into the picture?",
+      "answer": "1.0 s",
+      "noMotion": "The red bar starts sliding in at about 1.0 s.",
+      "motion": "The red bar starts sliding in at about 1.0 s.",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "Both give 1.0 s, within range."
+    },
+    {
+      "id": "titles-2",
+      "question": "As the red bar slides in and comes to rest, how does its speed change during that move?",
+      "answer": "It starts fast and slows down to a stop at the end (easeOut).",
+      "noMotion": "It moves fastest at first and slows steadily until it stops (an ease-out).",
+      "motion": "It enters fast and slows steadily until it stops at about 1.75 s, so it eases out.",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "Both describe starting fast and slowing to a stop (ease-out)."
+    },
+    {
+      "id": "titles-3",
+      "question": "At what time does the light blue bar come to rest after sliding into the picture?",
+      "answer": "3.5 s",
+      "noMotion": "The light blue bar comes to rest at about 3.5 s.",
+      "motion": "The light blue bar comes to rest at about 3.5 s.",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "Both give 3.5 s, within range."
+    },
+    {
+      "id": "titles-4",
+      "question": "Near the end of the clip the light blue bar slides out of the picture. How does its speed change during that move?",
+      "answer": "It starts slow and speeds up (easeIn).",
+      "noMotion": "It starts slowly and keeps speeding up until it leaves the picture (an ease-in).",
+      "motion": "It starts slowly and keeps speeding up until it leaves the picture at about 8.5 s, so it eases in.",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "Both describe starting slow and speeding up (ease-in)."
+    },
+    {
+      "id": "card-1",
+      "question": "At what time does the white card first start moving?",
+      "answer": "1.0 s",
+      "noMotion": "The card first starts moving at about 1.1 s.",
+      "motion": "The card first starts moving at about 1.0 s.",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "1.1 s and 1.0 s are both within 0.8 to 1.2 s."
+    },
+    {
+      "id": "card-2",
+      "question": "During the white card's first move, how does its speed change?",
+      "answer": "It speeds up and then slows down (easeInOut).",
+      "noMotion": "It starts slowly, speeds up in the middle and slows down again before stopping (ease-in-out).",
+      "motion": "It starts slowly, speeds up toward the middle and slows again as it arrives (ease-in-out).",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "Both describe speeding up then slowing down (ease-in-out)."
+    },
+    {
+      "id": "card-3",
+      "question": "During the white card's second move, how does its speed change as it reaches its new position?",
+      "answer": "It goes past its end point and comes back to settle (overshoot).",
+      "noMotion": "It moves quickly, goes a little past its new position and then springs back to settle there.",
+      "motion": "It goes slightly past its new position, then settles back into place (overshoot and settle), finishing around 5.5 s.",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "Both say it goes past its new position and settles back."
+    },
+    {
+      "id": "card-4",
+      "question": "At what time does the white card finish its last move and stop?",
+      "answer": "8.5 s",
+      "noMotion": "It finishes its last move and stops at about 8.5 s.",
+      "motion": "It finishes its last move and stops at about 8.5 s.",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "Both give 8.5 s, within range."
+    },
+    {
+      "id": "two-shapes-1",
+      "question": "At what time does the yellow square stop at the end of its first move?",
+      "answer": "2.5 s",
+      "noMotion": "The yellow square stops at about 2.5 s, at the right side of the frame.",
+      "motion": "The yellow square ends its first move at about 2.5 s.",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "Both give 2.5 s, within range."
+    },
+    {
+      "id": "two-shapes-2",
+      "question": "At what time does the green square start moving?",
+      "answer": "4.5 s",
+      "noMotion": "The green square starts moving at about 4.5 s.",
+      "motion": "The green square starts moving at about 4.5 s.",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "Both give 4.5 s, within range."
+    },
+    {
+      "id": "two-shapes-3",
+      "question": "While both squares are moving at the same time, one of them comes to a stop first. Which square stops first, and at what time?",
+      "answer": "The yellow square, at 6.0 s.",
+      "noMotion": "The yellow square stops first, at about 6.0 s, while the green square keeps moving until about 6.5 s.",
+      "motion": "The yellow square stops first, at about 6.0 s, while the green square keeps creeping until about 6.2 s.",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "Both name the yellow square at about 6.0 s."
+    },
+    {
+      "id": "two-shapes-4",
+      "question": "How does the green square's speed change during its move?",
+      "answer": "It starts fast and slows down to a stop at the end (easeOut).",
+      "noMotion": "The green square starts fast and slows down steadily until it stops (an ease-out).",
+      "motion": "The green square starts very fast, with a big jump in its first tenth of a second, then slows down steadily until it stops (ease-out).",
+      "grades": {
+        "noMotion": "right",
+        "motion": "right"
+      },
+      "note": "Both describe starting fast and slowing to a stop (ease-out)."
+    }
+  ]
+}
