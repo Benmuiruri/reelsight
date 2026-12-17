@@ -18,6 +18,7 @@ import type { Transcriber } from "../src/adapters/whisper-cpp.js";
 import { parseSource } from "../src/adapters/source.js";
 import { openStore } from "../src/adapters/store.js";
 import { createReelsight } from "../src/core/reelsight.js";
+import type { Seconds } from "../src/domain/time.js";
 import { createMcpServer } from "../src/mcp/server.js";
 import { makeFixture } from "./fixtures.js";
 
@@ -98,6 +99,48 @@ describe("reelsight MCP server", () => {
       segments: unknown[];
     };
     expect(segments).toHaveLength(1);
+  });
+
+  it("watch gives the transcript as timed lines without word times, and every sheet", async () => {
+    const client = await connect();
+    const watch = await call(client, "watch", {
+      file: await makeFixture("red-square.mp4"),
+    });
+    const summary = JSON.parse(watch.text[0] ?? "") as {
+      transcript: string[];
+      sheets: unknown[];
+    };
+    expect(watch.text[0]).not.toContain('"words"');
+    expect(summary.transcript).toEqual([
+      "00:00.2  Hello there.",
+      "00:01.5  This is a test.",
+    ]);
+    expect(watch.images).toHaveLength(summary.sheets.length);
+  });
+
+  it("watch cuts a very long transcript and says where the full one is", async () => {
+    const long = Array.from({ length: 1000 }, (_, i) => ({
+      start: (i * 0.002) as Seconds,
+      end: (i * 0.002 + 0.001) as Seconds,
+      language: "en",
+      text: `Sentence ${String(i)} is long enough to fill the result quickly.`,
+      words: [],
+    }));
+    const client = await connect({ transcriber: fakeTranscriber(long) });
+    const watch = await call(client, "watch", {
+      file: await makeFixture("red-square.mp4"),
+    });
+    const summary = JSON.parse(watch.text[0] ?? "") as {
+      transcript: string[];
+      transcriptCut: string;
+      manifest: string;
+      index: string;
+    };
+    expect(summary.transcript.length).toBeLessThan(1000);
+    expect(summary.transcript.join("\n").length).toBeLessThanOrEqual(40_000);
+    expect(summary.transcriptCut).toContain(summary.manifest);
+    expect(summary.transcriptCut).toContain(summary.index);
+    expect(watch.images.length).toBeGreaterThan(0);
   });
 
   it("shows at most 16 pictures and tells the agent the rest are in the listed files", async () => {

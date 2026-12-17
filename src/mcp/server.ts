@@ -43,6 +43,55 @@ async function result(
   return { content };
 }
 
+/** About 10k tokens, leaving room under Claude Code's 25k limit for the sheets. */
+const MAX_TRANSCRIPT_CHARACTERS = 40_000;
+
+function transcriptLines(
+  lines: string[],
+  { manifest, index }: { manifest: string; index: string },
+) {
+  let size = 0;
+  const kept = lines.filter(
+    (line) => (size += line.length + 1) <= MAX_TRANSCRIPT_CHARACTERS,
+  );
+  return kept.length === lines.length
+    ? { transcript: lines }
+    : {
+        transcript: kept,
+        transcriptCut: `Showing ${String(kept.length)} of ${String(lines.length)} lines. Every line, with word times, is in ${manifest} under transcript.segments; ${index} has the speech around each overview picture.`,
+      };
+}
+
+type Manifest = Awaited<ReturnType<Reelsight["watch"]>>;
+
+/** The manifest without word times, which grow with the video past Claude Code's output limit. */
+function watchSummary(reelsight: Reelsight, manifest: Manifest) {
+  const { transcript } = manifest;
+  return {
+    key: manifest.id,
+    kind: manifest.kind,
+    audioSeconds: manifest.audioSeconds,
+    ...(manifest.kind === "video" && {
+      pictureSeconds: manifest.pictureSeconds,
+    }),
+    manifest: reelsight.manifestFile(manifest.id),
+    index: reelsight.indexFile(manifest.id),
+    ...(transcript.status === "done"
+      ? {
+          ...transcriptLines(
+            transcript.segments.map((s) => `${formatTime(s.start)}  ${s.text}`),
+            {
+              manifest: reelsight.manifestFile(manifest.id),
+              index: reelsight.indexFile(manifest.id),
+            },
+          ),
+          warnings: transcript.warnings,
+        }
+      : { transcript: `none: ${transcript.reason}` }),
+    ...(manifest.kind === "video" && manifest.overview),
+  };
+}
+
 type Sheet = Awaited<ReturnType<Reelsight["scan"]>>[number];
 
 const sheetLabel = (sheet: Sheet) =>
@@ -97,7 +146,7 @@ export function createMcpServer(
         });
       const sheets = manifest.kind === "video" ? manifest.overview.sheets : [];
       return result(
-        manifest,
+        watchSummary(reelsight, manifest),
         sheets.map((s) => ({ label: sheetLabel(s), path: s.path })),
       );
     },

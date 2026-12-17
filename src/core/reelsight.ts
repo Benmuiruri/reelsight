@@ -208,6 +208,7 @@ export function createReelsight({
 
   return {
     indexFile: (key: string) => `${store.folder(key)}/index.txt`,
+    manifestFile: (key: string) => `${store.folder(key)}/manifest.json`,
 
     async watch(
       input: string,
