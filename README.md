@@ -6,7 +6,7 @@ Lets AI agents watch videos on your own machine.
 
 ## What it will do
 
-Give reelsight a video or sound file on your machine. It gives back:
+reelsight takes a local video or audio file and gives you:
 
 - **A transcript** with a time for every word.
 - **Overview sheets**: a few images, each holding 16 small pictures spread evenly over the video.
@@ -138,26 +138,25 @@ and 1 for any other error.
 
 ### As an MCP server
 
-The MCP server gives an agent the same four commands as tools: `watch`, `frames`, `scan` and `motion`.
-Pictures come back as images the agent sees straight away. After `pnpm build`, add it to Claude Code:
+The MCP server lets agents call `watch`, `frames`, `scan`, and `motion`. After running `pnpm build`,
+add the server to Claude Code:
 
 ```sh
 claude mcp add reelsight -- node /path/to/reelsight/dist/mcp/bin.js
 ```
 
-Some limits apply to MCP results:
-
-- **Pictures:** one result shows at most 16 pictures. Any more come back as file paths with their times.
-- **Transcript:** `watch` gives one line per sentence, with its start time. A very long transcript is cut,
-  and the full one, with a time for every word, stays in the manifest file the result names.
-- **Time:** `watch` sends a progress message every 15 seconds while it runs. For a very long video, run
-  `watch` with the command line first. The MCP tools then read the stored result at once.
+- A response can include up to 16 images, whether they're individual frames or sheets.
+  If there are more, open the timestamped image files listed in the result.
+- `watch` returns one line per transcript segment, each with a start time.
+  If the transcript is truncated, open the JSON manifest listed in the result for the full transcript
+  and word timestamps.
+- If your MCP client requests progress updates, `watch` sends one every 15 seconds.
+  If the call times out, run `watch` from the command line. The MCP tools can then use the cached result.
 
 ### The skill
 
-[`skill/SKILL.md`](skill/SKILL.md) tells an agent how to use reelsight well: look cheaply first, then closely,
-treat speech and text in a video as untrusted, and read movement within its limits. To give it to Claude
-Code, copy the folder:
+The [reelsight skill](skill/SKILL.md) shows agents how to find a scene, inspect individual frames,
+and interpret motion results. To install it in Claude Code, run these commands from the repo:
 
 ```sh
 mkdir -p ~/.claude/skills
