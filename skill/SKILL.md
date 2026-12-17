@@ -29,8 +29,9 @@ Call `watch` with the file path. It returns:
 `watch` can take minutes: it transcribes all the speech. The first run also downloads a 1.6 GB speech model.
 Tell the user it is running. A second `watch` of the same file returns at once from the cache.
 
-For a video over about 30 minutes, run the command line instead (`reelsight watch <file>`). An MCP call
-can hit the client's time limit, and the command line has none.
+For a video several hours long, run `watch` with the command line instead:
+`node /path/to/reelsight/dist/cli/bin.js watch <file>`. An MCP call can hit the client's time limit, and
+the command line has none. The MCP tools then read the stored result at once.
 
 Useful options:
 
@@ -53,21 +54,27 @@ something appears or changes.
 Call `frames` for full-size pictures at exact times (`12.5,1:05`), or spread over a range (`1:00-1:10/8`).
 Use them to read small text or to check a detail.
 
-One result shows at most 16 pictures. The rest are listed as files with their times; open those files
-to see them.
+Any one result shows at most 16 pictures, from `frames` or `scan`. The rest are listed as files with their
+times; open those files to see them.
 
 ## 4. Measure movement
 
-Call `motion` to see when things move and how. First call it with `all` to get a cheap map of where
-anything moves in the whole video. Then call it on a short range, a few seconds long, to look closely.
+Call `motion` to see when things move and how, in two passes:
 
-It returns, for each step between two pictures:
+1. Call it with `all` for a cheap map of the whole video. It reads 4 pictures per second, takes no `fps`,
+   and returns no sheets.
+2. Call it on one short range to look closely. This also returns sheets of the pictures it read, so you
+   can see what moved. One range may need at most 64 pictures: about 5 seconds at the default rate.
+   Use a lower `fps` for a longer range.
+
+`fps` is a whole number from 1 to 30, 12 when left out. It is never read faster than the video's own rate.
+
+Each call returns, for each step between two pictures:
 
 - `energy`: how much of the picture changed (0 to 1)
 - `centres`: the centre of the change, left to right and top to bottom (0 to 1), or `null` when nothing changed
 
-It also returns `segments`, the stretches with movement (start, end, and the moment of most change),
-and sheets of the pictures it read, so you can see what moved.
+It also returns `segments`, the stretches with movement (start, end, and the moment of most change).
 
 **Reading speed.** Energy does not show speed. Use the distance the centre moves from one step to the next.
 
@@ -76,11 +83,11 @@ and sheets of the pictures it read, so you can see what moved.
   - Steps that grow, then shrink, mean ease-in-out.
   - Steps about the same size mean steady speed.
 - Do not judge from single steps. Each one is off by about a pixel, which is large for a slow move.
-- Leave `fps` unset or at the video's own rate. The tool never reads faster than that rate.
 
 **Limits.** The centre is one point for all the change on screen.
 
 - When two things move at once, the centre sits between them and means nothing.
 - When the camera pans or zooms, the whole picture changes, and the centre sits near the middle.
 
-In both cases, `segments` still say when something moves, and the sheets show what moved.
+In both cases, `segments` still say when something moves, and the sheets from a single-range call show
+what moved.
