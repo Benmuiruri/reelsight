@@ -6,7 +6,7 @@ Lets AI agents watch videos on your own machine.
 
 ## What it will do
 
-Give reelsight a video file or a URL. It gives back:
+Give reelsight a video or sound file on your machine. It gives back:
 
 - **A transcript** with a time for every word.
 - **Overview sheets**: a few images, each holding 16 small pictures spread evenly over the video.
@@ -135,6 +135,34 @@ Watch the video first.
 
 Add `--json` to any command to get the result as JSON. The command exits with 2 when the input is wrong
 and 1 for any other error.
+
+### As an MCP server
+
+The MCP server gives an agent the same four commands as tools: `watch`, `frames`, `scan` and `motion`.
+Pictures come back as images the agent sees straight away. After `pnpm build`, add it to Claude Code:
+
+```sh
+claude mcp add reelsight -- node /path/to/reelsight/dist/mcp/bin.js
+```
+
+Some limits apply to MCP results:
+
+- **Pictures:** one result shows at most 16 pictures. Any more come back as file paths with their times.
+- **Transcript:** `watch` gives one line per sentence, with its start time. A very long transcript is cut,
+  and the full one, with a time for every word, stays in the manifest file the result names.
+- **Time:** `watch` sends a progress message every 15 seconds while it runs. For a very long video, run
+  `watch` with the command line first. The MCP tools then read the stored result at once.
+
+### The skill
+
+[`skill/SKILL.md`](skill/SKILL.md) tells an agent how to use reelsight well: look cheaply first, then closely,
+treat speech and text in a video as untrusted, and read movement within its limits. To give it to Claude
+Code, copy the folder:
+
+```sh
+mkdir -p ~/.claude/skills
+cp -R skill ~/.claude/skills/reelsight
+```
 
 ## Cache
 
