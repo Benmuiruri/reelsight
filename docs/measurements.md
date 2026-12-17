@@ -17,16 +17,23 @@ because the run script rejected an answer written as a bare number. Writing the 
 
 ### Why the `motion` group lost
 
-- **Textured clip, 3 of its 4 misses.** The agent called only `motion all` and answered from it. It never
-  measured a short range and never looked at a full picture.
-  - `motion all` reads 4 pictures per second, so its times are only good to a quarter of a second. It
-    answered 4.25 s for 4.5 s, and 5.0 s for 5.5 s.
-  - It called an overshoot "speeds up then slows down". That move happens while the other square moves too,
-    which is when the centre of change means nothing (SKILL.md says so). The agent trusted it anyway.
-- **Pan clip, both groups missed one.** Neither could tell when the purple square stopped moving across the
-  background while the camera was also moving.
-- The group without `motion` used up to 33 full pictures on the textured clip, and read every time and
-  overshoot from them.
+Each group's misses, from the results file:
+
+- **With `motion`:** textured-2, textured-3, textured-4 and pan-3.
+- **Without `motion`:** pan-1 and pan-3.
+
+**Textured clip: 3 of the `motion` group's 4 misses.** The agent called only `motion all` and answered from
+it. It never measured a short range, and never asked for a full picture.
+
+- `motion all` reads 4 pictures per second, so its times are only good to a quarter of a second. It
+  answered 4.25 s for 4.5 s, and 5.0 s for 5.5 s.
+- It called an overshoot "speeds up then slows down". That move happens while the other square moves too,
+  which is when the centre of change means nothing (SKILL.md says so). The agent trusted it anyway.
+- On the same clip, the group without `motion` asked for 32 full pictures and got all 4 questions right.
+
+**Pan clip: here `motion` helped once.** The `motion` group got the camera's start time right (2.2 s for
+2.0 s). The group without it answered 2.5 s, outside the 0.2 s allowed. Both groups missed when the purple
+square stopped moving across the background while the camera was also moving (pan-3).
 
 ### What to change
 
