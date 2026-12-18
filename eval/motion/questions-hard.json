@@ -1,0 +1,86 @@
+[
+  {
+    "id": "textured-1",
+    "clip": "textured",
+    "question": "Early in the clip, the orange square moves from the left side of the picture to the right. How does its speed change during this move? Choose one: steady, speeds up, slows down, speeds up then slows down, or goes past its end point and comes back.",
+    "answer": "Speeds up then slows down (easeInOut).",
+    "accept": "Must say it starts slowly, speeds up, then slows down to a stop (speeds up then slows down / ease-in-out). Wrong if it says steady, only speeds up, only slows down, or goes past its end point and comes back."
+  },
+  {
+    "id": "textured-2",
+    "clip": "textured",
+    "question": "The cyan square first moves from the upper right of the picture toward the left. At what time, in seconds, does it come to a stop at the end of this move?",
+    "answer": "4.5 seconds.",
+    "accept": "A time within 0.2 s of 4.5 s (from 4.3 s to 4.7 s)."
+  },
+  {
+    "id": "textured-3",
+    "clip": "textured",
+    "question": "Later in the clip, the orange square moves straight down. How does its speed change during this move? Choose one: steady, speeds up, slows down, speeds up then slows down, or goes past its end point and comes back.",
+    "answer": "Goes past its end point and comes back (overshoot).",
+    "accept": "Must say it goes past (overshoots) where it ends up and then comes back to settle. Wrong if it says only steady, speeds up, slows down, or speeds up then slows down without going past and coming back."
+  },
+  {
+    "id": "textured-4",
+    "clip": "textured",
+    "question": "There is one stretch of time when the orange square and the cyan square are both moving at once. At what time, in seconds, does that stretch begin?",
+    "answer": "5.5 seconds.",
+    "accept": "A time within 0.2 s of 5.5 s (from 5.3 s to 5.7 s)."
+  },
+  {
+    "id": "pan-1",
+    "clip": "pan",
+    "question": "In this clip the camera slides across the green background at one point, so the whole background appears to shift in the picture. At what time, in seconds, does the view start sliding across the background?",
+    "answer": "2.0 seconds.",
+    "accept": "A time within 0.2 s of 2.0 s (from 1.8 s to 2.2 s)."
+  },
+  {
+    "id": "pan-2",
+    "clip": "pan",
+    "question": "While the camera slides across the green background, how does the camera's speed change? Choose one: steady, speeds up, slows down, speeds up then slows down, or goes past its end point and comes back.",
+    "answer": "Speeds up then slows down (easeInOut).",
+    "accept": "Must say the camera starts slowly, speeds up, then slows down to a stop (speeds up then slows down / ease-in-out). Wrong if it says steady, only speeds up, only slows down, or goes past its end point and comes back."
+  },
+  {
+    "id": "pan-3",
+    "clip": "pan",
+    "question": "At one point the purple square moves sideways across the green background (judge its movement against the background texture, not against the edges of the picture, since the camera may also be moving). At what time, in seconds, does the purple square stop moving sideways across the background?",
+    "answer": "4.0 seconds.",
+    "accept": "A time within 0.2 s of 4.0 s (from 3.8 s to 4.2 s)."
+  },
+  {
+    "id": "pan-4",
+    "clip": "pan",
+    "question": "Later in the clip the purple square moves straight down across the green background (judge against the background, not the picture edges). How does its speed change during this move? Choose one: steady, speeds up, slows down, speeds up then slows down, or goes past its end point and comes back.",
+    "answer": "Speeds up (easeIn).",
+    "accept": "Must say it starts slowly and speeds up, ending fast (speeds up / ease-in). Wrong if it says steady, slows down, speeds up then slows down, or goes past its end point and comes back."
+  },
+  {
+    "id": "crowd-1",
+    "clip": "crowd",
+    "question": "While the red square is moving along the top of the picture, the blue square near the bottom also starts moving. At what time, in seconds, does the blue square start moving?",
+    "answer": "1.5 seconds.",
+    "accept": "A time within 0.2 s of 1.5 s (from 1.3 s to 1.7 s)."
+  },
+  {
+    "id": "crowd-2",
+    "clip": "crowd",
+    "question": "The white square moves straight down through the middle of the picture while other squares are also moving. How does the white square's speed change during this move? Choose one: steady, speeds up, slows down, speeds up then slows down, or goes past its end point and comes back.",
+    "answer": "Speeds up (easeIn).",
+    "accept": "Must say it starts slowly and speeds up, ending fast (speeds up / ease-in). Wrong if it says steady, slows down, speeds up then slows down, or goes past its end point and comes back."
+  },
+  {
+    "id": "crowd-3",
+    "clip": "crowd",
+    "question": "The blue square moves from right to left along the bottom of the picture while other squares are also moving. How does the blue square's speed change during this move? Choose one: steady, speeds up, slows down, speeds up then slows down, or goes past its end point and comes back.",
+    "answer": "Slows down (easeOut).",
+    "accept": "Must say it starts fast and slows down to a stop at the end (slows down / ease-out). Wrong if it says steady, speeds up, speeds up then slows down, or goes past its end point and comes back."
+  },
+  {
+    "id": "crowd-4",
+    "clip": "crowd",
+    "question": "While several other squares are already moving, the yellow square on the left side of the picture starts to move. At what time, in seconds, does the yellow square start moving?",
+    "answer": "2.5 seconds.",
+    "accept": "A time within 0.2 s of 2.5 s (from 2.3 s to 2.7 s)."
+  }
+]

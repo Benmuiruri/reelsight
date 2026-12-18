@@ -1,0 +1,125 @@
+{
+  "about": "Each clip is 1280x720 pixels, 30 pictures per second, 10 seconds, on a dark gray background. Positions are the top-left corner of each shape, in pixels from the top-left of the picture. A shape holds still between its moves. Easings: linear is steady speed; easeOut starts fast and slows to a stop; easeIn starts slow and speeds up; easeInOut speeds up then slows down; overshoot goes past its end point by about a tenth of the distance and comes back to settle.",
+  "clips": [
+    {
+      "name": "titles",
+      "shapes": [
+        {
+          "look": "red bar, 600x80",
+          "color": "red",
+          "size": [600, 80],
+          "moves": [
+            {
+              "start": 1,
+              "end": 2,
+              "from": [-600, 250],
+              "to": [340, 250],
+              "easing": "easeOut"
+            },
+            {
+              "start": 6,
+              "end": 7,
+              "from": [340, 250],
+              "to": [1280, 250],
+              "easing": "easeIn"
+            }
+          ]
+        },
+        {
+          "look": "light blue bar, 400x50",
+          "color": "0x4aa8ff",
+          "size": [400, 50],
+          "moves": [
+            {
+              "start": 2.5,
+              "end": 3.5,
+              "from": [1280, 380],
+              "to": [440, 380],
+              "easing": "linear"
+            },
+            {
+              "start": 7.5,
+              "end": 8.5,
+              "from": [440, 380],
+              "to": [-400, 380],
+              "easing": "easeIn"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "card",
+      "shapes": [
+        {
+          "look": "white card, 240x160",
+          "color": "white",
+          "size": [240, 160],
+          "moves": [
+            {
+              "start": 1,
+              "end": 3,
+              "from": [100, 280],
+              "to": [940, 280],
+              "easing": "easeInOut"
+            },
+            {
+              "start": 4.5,
+              "end": 5.5,
+              "from": [940, 280],
+              "to": [520, 500],
+              "easing": "overshoot"
+            },
+            {
+              "start": 7,
+              "end": 8.5,
+              "from": [520, 500],
+              "to": [520, 60],
+              "easing": "linear"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "two-shapes",
+      "shapes": [
+        {
+          "look": "yellow square, 80x80",
+          "color": "yellow",
+          "size": [80, 80],
+          "moves": [
+            {
+              "start": 1,
+              "end": 2.5,
+              "from": [100, 100],
+              "to": [1100, 100],
+              "easing": "linear"
+            },
+            {
+              "start": 4,
+              "end": 6,
+              "from": [1100, 100],
+              "to": [100, 540],
+              "easing": "easeInOut"
+            }
+          ]
+        },
+        {
+          "look": "green square, 80x80",
+          "color": "0x33cc66",
+          "size": [80, 80],
+          "moves": [
+            {
+              "start": 4.5,
+              "end": 6.5,
+              "from": [100, 540],
+              "to": [1100, 100],
+              "easing": "easeOut"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
